@@ -228,7 +228,7 @@
                     <!-- 지역 검색 입력창 -->
                     <form onsubmit="handleWeatherSearch(event)" class="flex items-center gap-1 bg-slate-950/80 border border-slate-800 rounded-xl p-1 shrink-0">
                         <i data-lucide="map-pin" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400 ml-1.5 shrink-0"></i>
-                        <input type="text" id="city-input" placeholder="지역 (예: 대전)" class="bg-transparent text-xs sm:text-sm text-white placeholder-slate-500 w-20 sm:w-28 lg:w-32 focus:outline-none px-1">
+                        <input type="text" id="city-input" placeholder="지역 (예: 서울, 분당)" class="bg-transparent text-xs sm:text-sm text-white placeholder-slate-500 w-20 sm:w-28 lg:w-32 focus:outline-none px-1">
                         <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium transition shrink-0">
                             검색
                         </button>
@@ -1024,22 +1024,25 @@
             if (code <= 77) return { emoji: '❄️', text: '눈' };
             if (code <= 82) return { emoji: '🌦️', text: '소나기' };
             if (code <= 86) return { emoji: '🌨️', text: '눈보라' };
-            return { emoji: '⛈️', text: '뇌우' };
+            if (code >= 95) return { emoji: '⛈️', text: '뇌우' };
+            return { emoji: '🌤️', text: '흐림' };
         }
 
-        // 한국 환경부 기준에 맞춘 PM10 / PM2.5 등급 판별
-        function getPm10Grade(val) {
-            if (val <= 30) return { label: '좋음', color: 'text-emerald-400', badgeBg: 'bg-emerald-500/20 text-emerald-400', level: 1 };
-            if (val <= 80) return { label: '보통', color: 'text-sky-400', badgeBg: 'bg-sky-500/20 text-sky-400', level: 2 };
-            if (val <= 150) return { label: '나쁨', color: 'text-amber-400', badgeBg: 'bg-amber-500/20 text-amber-400', level: 3 };
-            return { label: '매우나쁨', color: 'text-rose-400', badgeBg: 'bg-rose-500/20 text-rose-400', level: 4 };
-        }
-
-        function getPm25Grade(val) {
-            if (val <= 15) return { label: '좋음', color: 'text-emerald-400', badgeBg: 'bg-emerald-500/20 text-emerald-400', level: 1 };
-            if (val <= 35) return { label: '보통', color: 'text-sky-400', badgeBg: 'bg-sky-500/20 text-sky-400', level: 2 };
-            if (val <= 75) return { label: '나쁨', color: 'text-amber-400', badgeBg: 'bg-amber-500/20 text-amber-400', level: 3 };
-            return { label: '매우나쁨', color: 'text-rose-400', badgeBg: 'bg-rose-500/20 text-rose-400', level: 4 };
+        function getAirQualityGrade(val, type) {
+            if (val === null || val === undefined || isNaN(val)) {
+                return { label: '-', color: 'text-slate-400', badgeBg: 'bg-slate-800 text-slate-300', level: 0 };
+            }
+            if (type === 'pm10') {
+                if (val <= 30) return { label: '좋음', color: 'text-sky-400', badgeBg: 'bg-sky-500/20 text-sky-300', level: 1 };
+                if (val <= 80) return { label: '보통', color: 'text-emerald-400', badgeBg: 'bg-emerald-500/20 text-emerald-300', level: 2 };
+                if (val <= 150) return { label: '나쁨', color: 'text-amber-400', badgeBg: 'bg-amber-500/20 text-amber-300', level: 3 };
+                return { label: '매우나쁨', color: 'text-rose-400', badgeBg: 'bg-rose-500/20 text-rose-300', level: 4 };
+            } else {
+                if (val <= 15) return { label: '좋음', color: 'text-sky-400', badgeBg: 'bg-sky-500/20 text-sky-300', level: 1 };
+                if (val <= 35) return { label: '보통', color: 'text-emerald-400', badgeBg: 'bg-emerald-500/20 text-emerald-300', level: 2 };
+                if (val <= 75) return { label: '나쁨', color: 'text-amber-400', badgeBg: 'bg-amber-500/20 text-amber-300', level: 3 };
+                return { label: '매우나쁨', color: 'text-rose-400', badgeBg: 'bg-rose-500/20 text-rose-300', level: 4 };
+            }
         }
 
         async function fetchWeatherAndAirQuality() {
@@ -1051,58 +1054,54 @@
             document.getElementById('frame-weather-loc').textContent = name;
 
             try {
-                // 1) Open-Meteo 현재 날씨 API
                 const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`;
-                // 2) Open-Meteo Air Quality 미세먼지 API
                 const airUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm10,pm2_5&timezone=auto`;
 
-                const [wRes, aRes] = await Promise.all([fetch(weatherUrl), fetch(airUrl)]);
-                const wData = await wRes.json();
-                const aData = await aRes.json();
+                const [weatherRes, airRes] = await Promise.all([
+                    fetch(weatherUrl),
+                    fetch(airUrl)
+                ]);
 
-                // 날씨 UI 반영
-                if (wData && wData.current) {
-                    const temp = Math.round(wData.current.temperature_2m);
-                    const humidity = wData.current.relative_humidity_2m;
-                    const wind = wData.current.wind_speed_10m;
-                    const info = getWeatherIconAndText(wData.current.weather_code);
+                if (weatherRes.ok) {
+                    const wData = await weatherRes.json();
+                    const cur = wData.current;
+                    const temp = Math.round(cur.temperature_2m);
+                    const humidity = Math.round(cur.relative_humidity_2m);
+                    const wind = cur.wind_speed_10m;
+                    const info = getWeatherIconAndText(cur.weather_code);
 
                     document.getElementById('weather-temp').textContent = `${temp}°C`;
                     document.getElementById('weather-desc').textContent = info.text;
                     document.getElementById('weather-emoji').textContent = info.emoji;
                     document.getElementById('weather-minmax').textContent = `습도 ${humidity}% · 풍속 ${wind}m/s`;
 
-                    // 액자 모드 배지 동기화
                     document.getElementById('frame-weather-temp').textContent = `${temp}°`;
                     document.getElementById('frame-weather-icon').textContent = info.emoji;
                 }
 
-                // 미세먼지 UI 반영
-                if (aData && aData.current) {
-                    const pm10 = Math.round(aData.current.pm10 ?? 0);
-                    const pm25 = Math.round(aData.current.pm2_5 ?? 0);
-                    const g10 = getPm10Grade(pm10);
-                    const g25 = getPm25Grade(pm25);
+                if (airRes.ok) {
+                    const aData = await airRes.json();
+                    const pm10 = aData.current?.pm10 !== null ? Math.round(aData.current.pm10) : null;
+                    const pm25 = aData.current?.pm2_5 !== null ? Math.round(aData.current.pm2_5) : null;
 
-                    document.getElementById('pm10-val').textContent = `${pm10}㎍`;
-                    const pm10El = document.getElementById('pm10-grade');
-                    pm10El.textContent = g10.label;
-                    pm10El.className = `text-[11px] font-semibold ${g10.color}`;
+                    const g10 = getAirQualityGrade(pm10, 'pm10');
+                    const g25 = getAirQualityGrade(pm25, 'pm25');
 
-                    document.getElementById('pm25-val').textContent = `${pm25}㎍`;
-                    const pm25El = document.getElementById('pm25-grade');
-                    pm25El.textContent = g25.label;
-                    pm25El.className = `text-[11px] font-semibold ${g25.color}`;
+                    document.getElementById('pm10-val').textContent = pm10 !== null ? `${pm10}` : '--';
+                    document.getElementById('pm10-grade').textContent = g10.label;
+                    document.getElementById('pm10-grade').className = `text-[10px] sm:text-[11px] font-semibold ${g10.color} shrink-0`;
 
-                    // 통합 대기질 등급 (더 나쁜 쪽 기준)
-                    const worst = g10.level >= g25.level ? g10 : g25;
-                    const overallBadge = document.getElementById('air-overall-badge');
-                    overallBadge.textContent = worst.label;
-                    overallBadge.className = `text-[11px] font-bold px-2 py-0.5 rounded-full ${worst.badgeBg}`;
+                    document.getElementById('pm25-val').textContent = pm25 !== null ? `${pm25}` : '--';
+                    document.getElementById('pm25-grade').textContent = g25.label;
+                    document.getElementById('pm25-grade').className = `text-[10px] sm:text-[11px] font-semibold ${g25.color} shrink-0`;
 
-                    // 액자 모드 배지 동기화
+                    const worst = g25.level >= g10.level ? g25 : g10;
+                    const badge = document.getElementById('air-overall-badge');
+                    badge.textContent = worst.label;
+                    badge.className = `text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full ${worst.badgeBg} shrink-0`;
+
                     const frameDust = document.getElementById('frame-weather-dust');
-                    frameDust.textContent = `미세먼지 ${worst.label}`;
+                    frameDust.textContent = `미세먼지 ${g10.label} (${pm10 ?? '-'}) · 초미세 ${g25.label}`;
                     frameDust.className = `text-xs mt-0.5 ${worst.color}`;
                 }
             } catch (err) {
@@ -1113,42 +1112,134 @@
             }
         }
 
+        // 한국 주요 시·군·구 내장 좌표 (API 지연이나 한/영 표기 차이 없이 즉시 검색 지원)
+        const KR_PRESET_CITIES = {
+            '서울': { name: '서울특별시', lat: 37.5665, lon: 126.9780 },
+            '강남': { name: '서울 강남구', lat: 37.5172, lon: 127.0473 },
+            '송파': { name: '서울 송파구', lat: 37.5145, lon: 127.1066 },
+            '마포': { name: '서울 마포구', lat: 37.5663, lon: 126.9019 },
+            '부산': { name: '부산광역시', lat: 35.1796, lon: 129.0756 },
+            '해운대': { name: '부산 해운대구', lat: 35.1631, lon: 129.1636 },
+            '대구': { name: '대구광역시', lat: 35.8714, lon: 128.6014 },
+            '인천': { name: '인천광역시', lat: 37.4563, lon: 126.7052 },
+            '송도': { name: '인천 송도', lat: 37.3827, lon: 126.6563 },
+            '광주': { name: '광주광역시', lat: 35.1595, lon: 126.8526 },
+            '대전': { name: '대전광역시', lat: 36.3504, lon: 127.3845 },
+            '유성': { name: '대전 유성구', lat: 36.3622, lon: 127.3561 },
+            '울산': { name: '울산광역시', lat: 35.5384, lon: 129.3114 },
+            '세종': { name: '세종특별자치시', lat: 36.4800, lon: 127.2890 },
+            '수원': { name: '경기도 수원시', lat: 37.2636, lon: 127.0286 },
+            '성남': { name: '경기도 성남시', lat: 37.4200, lon: 127.1267 },
+            '분당': { name: '성남시 분당구', lat: 37.3827, lon: 127.1189 },
+            '판교': { name: '성남시 판교', lat: 37.3948, lon: 127.1112 },
+            '용인': { name: '경기도 용인시', lat: 37.2411, lon: 127.1776 },
+            '고양': { name: '경기도 고양시', lat: 37.6584, lon: 126.8320 },
+            '일산': { name: '고양시 일산', lat: 37.6580, lon: 126.7749 },
+            '화성': { name: '경기도 화성시', lat: 37.1995, lon: 126.8312 },
+            '동탄': { name: '화성시 동탄', lat: 37.2008, lon: 127.0757 },
+            '부천': { name: '경기도 부천시', lat: 37.5034, lon: 126.7660 },
+            '안양': { name: '경기도 안양시', lat: 37.3943, lon: 126.9568 },
+            '평택': { name: '경기도 평택시', lat: 36.9921, lon: 127.1129 },
+            '남양주': { name: '경기도 남양주시', lat: 37.6360, lon: 127.2165 },
+            '김포': { name: '경기도 김포시', lat: 37.6152, lon: 126.7156 },
+            '파주': { name: '경기도 파주시', lat: 37.7599, lon: 126.7802 },
+            '춘천': { name: '강원도 춘천시', lat: 37.8813, lon: 127.7298 },
+            '원주': { name: '강원도 원주시', lat: 37.3422, lon: 127.9202 },
+            '강릉': { name: '강원도 강릉시', lat: 37.7519, lon: 128.8761 },
+            '속초': { name: '강원도 속초시', lat: 38.2070, lon: 128.5918 },
+            '청주': { name: '충청북도 청주시', lat: 36.6424, lon: 127.4890 },
+            '충주': { name: '충청북도 충주시', lat: 36.9910, lon: 127.9259 },
+            '천안': { name: '충청남도 천안시', lat: 36.8151, lon: 127.1139 },
+            '아산': { name: '충청남도 아산시', lat: 36.7898, lon: 127.0018 },
+            '전주': { name: '전북특별자치도 전주시', lat: 35.8242, lon: 127.1480 },
+            '군산': { name: '전북특별자치도 군산시', lat: 35.9677, lon: 126.7366 },
+            '여수': { name: '전라남도 여수시', lat: 34.7604, lon: 127.6622 },
+            '순천': { name: '전라남도 순천시', lat: 34.9506, lon: 127.4872 },
+            '목포': { name: '전라남도 목포시', lat: 34.8118, lon: 126.3922 },
+            '포항': { name: '경상북도 포항시', lat: 36.0190, lon: 129.3435 },
+            '구미': { name: '경상북도 구미시', lat: 36.1195, lon: 128.3446 },
+            '경주': { name: '경상북도 경주시', lat: 35.8562, lon: 129.2247 },
+            '창원': { name: '경상남도 창원시', lat: 35.2280, lon: 128.6811 },
+            '김해': { name: '경상남도 김해시', lat: 35.2285, lon: 128.8894 },
+            '진주': { name: '경상남도 진주시', lat: 35.1800, lon: 128.1076 },
+            '거제': { name: '경상남도 거제시', lat: 34.8806, lon: 128.6211 },
+            '제주': { name: '제주특별자치도 제주시', lat: 33.4996, lon: 126.5312 },
+            '서귀포': { name: '제주특별자치도 서귀포시', lat: 33.2541, lon: 126.5601 }
+        };
+
         async function handleWeatherSearch(event) {
             event.preventDefault();
             const input = document.getElementById('city-input');
-            const query = input.value.trim();
-            if (!query) return;
+            const rawQuery = input.value.trim();
+            if (!rawQuery) return;
+
+            // 검색창 포커스 해제 (태블릿 가상 키보드 닫기)
+            input.blur();
 
             const spinner = document.getElementById('weather-loading');
             spinner.classList.remove('hidden');
 
+            // 1단계: 내장 한국 주요 도시/구/신도시 즉시 매칭 ("서울시", "분당구", "대전" 등 접미사 제거 포함)
+            const normalized = rawQuery.replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구|읍|면|동)$/g, '').trim();
+            const preset = KR_PRESET_CITIES[rawQuery] || KR_PRESET_CITIES[normalized];
+
+            if (preset) {
+                state.weatherLoc = { ...preset };
+                localStorage.setItem(STORAGE_KEYS.WEATHER_LOC, JSON.stringify(state.weatherLoc));
+                input.value = '';
+                await fetchWeatherAndAirQuality();
+                showToast(`날씨 지역이 '${preset.name}'(으)로 설정되었습니다.`);
+                return;
+            }
+
             try {
-                // Open-Meteo Geocoding API (한국어 지역명 검색 지원)
-                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=ko&format=json`;
+                let foundLoc = null;
+
+                // 2단계: Open-Meteo Geocoding API (언어 제한 없이 검색 후 한국 결과 우선)
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(normalized || rawQuery)}&count=10&format=json`;
                 const res = await fetch(geoUrl);
-                const data = await res.json();
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.results && data.results.length > 0) {
+                        const krMatch = data.results.find(r => r.country_code === 'KR') || data.results[0];
+                        foundLoc = {
+                            name: rawQuery,
+                            lat: krMatch.latitude,
+                            lon: krMatch.longitude
+                        };
+                    }
+                }
 
-                if (data && data.results && data.results.length > 0) {
-                    // 한국(KR) 결과 우선 선택
-                    const krMatch = data.results.find(r => r.country_code === 'KR') || data.results[0];
-                    const displayName = krMatch.admin1 && krMatch.admin1 !== krMatch.name
-                        ? `${krMatch.admin1} ${krMatch.name}`
-                        : krMatch.name;
+                // 3단계: OpenStreetMap Nominatim 백업 지오코딩 (한국 상세 읍/면/동/구 검색 지원)
+                if (!foundLoc) {
+                    const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(rawQuery)}&format=json&limit=3&accept-language=ko`;
+                    const nomRes = await fetch(nomUrl);
+                    if (nomRes.ok) {
+                        const nomData = await nomRes.json();
+                        if (nomData && nomData.length > 0) {
+                            const best = nomData[0];
+                            const shortName = best.display_name.split(',')[0].trim() || rawQuery;
+                            foundLoc = {
+                                name: shortName,
+                                lat: parseFloat(best.lat),
+                                lon: parseFloat(best.lon)
+                            };
+                        }
+                    }
+                }
 
-                    state.weatherLoc = {
-                        name: displayName,
-                        lat: krMatch.latitude,
-                        lon: krMatch.longitude
-                    };
+                if (foundLoc) {
+                    state.weatherLoc = foundLoc;
                     localStorage.setItem(STORAGE_KEYS.WEATHER_LOC, JSON.stringify(state.weatherLoc));
                     input.value = '';
                     await fetchWeatherAndAirQuality();
-                    showToast(`날씨 지역이 '${displayName}'(으)로 설정되었습니다.`);
+                    showToast(`날씨 지역이 '${foundLoc.name}'(으)로 설정되었습니다.`);
                 } else {
-                    showToast(`'${query}' 지역을 찾을 수 없습니다. 시/구 단위로 입력해 보세요.`);
+                    showToast(`'${rawQuery}' 지역을 찾을 수 없습니다. 시 또는 구 이름으로 입력해 보세요.`);
                     spinner.classList.add('hidden');
                 }
             } catch (err) {
+                console.error('지역 검색 오류:', err);
                 showToast('지역 검색 중 네트워크 오류가 발생했습니다.');
                 spinner.classList.add('hidden');
             }
