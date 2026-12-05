@@ -107,10 +107,16 @@
             position: fixed;
             inset: 0;
             z-index: 9999;
-            background-color: rgba(0, 0, 0, 0.85);
+            background-color: rgba(0, 0, 0, 0.88);
+            pointer-events: auto;
         }
         button, label[for], input, select, textarea {
             touch-action: manipulation;
+            cursor: pointer;
+        }
+        /* 아이콘(svg)이 터치/클릭 이벤트를 가로채지 않도록 설정 */
+        button svg, button i, [data-lucide] {
+            pointer-events: none;
         }
     </style>
 </head>
@@ -734,11 +740,6 @@
             if (!modal) return;
             modal.classList.add('hidden');
             modal.style.display = 'none';
-            resetIdleTimer();
-        }
-
-        function closeModal(id) {
-            document.getElementById(id).classList.add('hidden');
             resetIdleTimer();
         }
 
@@ -1690,21 +1691,35 @@
         window.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
 
+            // Android WebView / Fully Kiosk 터치 지연 및 클릭 누락 방지 보완
+            let lastTouchTime = 0;
+            document.addEventListener('touchend', (e) => {
+                const targetBtn = e.target.closest('button');
+                if (!targetBtn) return;
+                // 기본 click 이벤트가 정상 발생할 수 있도록 짧은 시간 내 중복 실행만 방지
+                const now = Date.now();
+                if (now - lastTouchTime < 300) return;
+                lastTouchTime = now;
+
+                // submit 버튼이 아닌 일반 버튼은 터치 즉시 클릭 트리거 보장
+                if (targetBtn.type !== 'submit') {
+                    e.preventDefault();
+                    targetBtn.click();
+                }
+            }, { passive: false });
+
             // 시계 즉시 실행 및 1초 간격 갱신
             updateClock();
             setInterval(updateClock, 1000);
 
-            // 디지털 액자 슬라이드쇼 시작
+            // 디지털 액자 슬라이드쇼 초기화
             initSlideshow();
 
-            // 날씨 및 미세먼지 초기 로드 & 15분마다 자동 갱신
+            // 날씨 및 미세먼지 초기 조회 및 30분 주기 자동 갱신
             fetchWeatherAndAirQuality();
-            setInterval(fetchWeatherAndAirQuality, 15 * 60 * 1000);
+            setInterval(fetchWeatherAndAirQuality, 30 * 60 * 1000);
 
-            // 타이머 UI 초기화
-            updateTimerUI();
-
-            // 요일별 안내, 기념일, 메모, 장보기 초기 렌더링
+            // 오늘의 분리수거/집안일, D-Day, 포스트잇, 장보기 초기 렌더링
             renderTodayChore();
             renderDdays();
             renderMemos();
