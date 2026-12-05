@@ -101,6 +101,17 @@
             grid-template-columns: repeat(2, minmax(0, 1fr));
             grid-template-rows: repeat(2, minmax(0, 1fr));
         }
+
+        /* Fully Kiosk / Android WebView 모달 렌더링 보장 */
+        .kiosk-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background-color: rgba(0, 0, 0, 0.85);
+        }
+        button, label[for], input, select, textarea {
+            touch-action: manipulation;
+        }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased">
@@ -421,7 +432,7 @@
     <!-- ===================================================================== -->
     <!-- 모달 1: 디지털 액자 사진 소스 설정 (로컬 파일 선택 + 웹 URL 관리)       -->
     <!-- ===================================================================== -->
-    <div id="photo-settings-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="photo-settings-modal" onclick="if(event.target===this) closeModal('photo-settings-modal')" class="hidden kiosk-modal-backdrop flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
             <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
                 <div class="flex items-center gap-2">
@@ -504,7 +515,7 @@
     <!-- ===================================================================== -->
     <!-- 모달 2: 요일별 분리수거/집안일 설정                                    -->
     <!-- ===================================================================== -->
-    <div id="chore-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="chore-modal" onclick="if(event.target===this) closeModal('chore-modal')" class="hidden kiosk-modal-backdrop flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg flex flex-col shadow-2xl overflow-hidden">
             <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
                 <h3 class="text-base sm:text-lg font-bold text-white">요일별 분리수거 · 집안일 안내 설정</h3>
@@ -527,7 +538,7 @@
     <!-- ===================================================================== -->
     <!-- 모달 3: 가족 기념일 D-Day 추가                                        -->
     <!-- ===================================================================== -->
-    <div id="dday-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="dday-modal" onclick="if(event.target===this) closeModal('dday-modal')" class="hidden kiosk-modal-backdrop flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden">
             <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
                 <h3 class="text-base sm:text-lg font-bold text-white">새 가족 기념일 추가</h3>
@@ -562,7 +573,7 @@
     <!-- ===================================================================== -->
     <!-- 모달 4: 가족 포스트잇 메모 작성/수정                                   -->
     <!-- ===================================================================== -->
-    <div id="memo-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="memo-modal" onclick="if(event.target===this) closeModal('memo-modal')" class="hidden kiosk-modal-backdrop flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden">
             <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
                 <h3 id="memo-modal-title" class="text-base sm:text-lg font-bold text-white">가족 포스트잇 작성</h3>
@@ -711,7 +722,18 @@
         }
 
         function openModal(id) {
-            document.getElementById(id).classList.remove('hidden');
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+            resetIdleTimer();
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
             resetIdleTimer();
         }
 
