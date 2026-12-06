@@ -797,11 +797,34 @@
   var quizOffset = 0;      // "다른 문제" 누른 횟수
   var quizOpened = {};     // 정답을 연 항목
 
-  function pickItem(list, offset) {
+  /* 문제 순서를 고정된 씨앗(seed)으로 한 번 섞어 둡니다.
+     → 등록된 순서(알파벳 순 등)와 상관없이 랜덤하게 나오고,
+       목록을 한 바퀴 다 돌기 전까지는 같은 문제가 다시 나오지 않아요. */
+  var orderCache = {};
+  function shuffledOrder(name, len) {
+    var key = name + ':' + len;
+    if (orderCache[key]) return orderCache[key];
+    var arr = [], i;
+    for (i = 0; i < len; i++) arr.push(i);
+    var seed = 20261206 + len * 31 + name.length * 7;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    for (i = 0; i < 10; i++) rnd();
+    for (i = len - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    orderCache[key] = arr;
+    return arr;
+  }
+
+  /* position 번째 문제 (날마다 position 이 바뀝니다) */
+  function pickItem(name, position) {
+    var list = Q[name];
     if (!list || !list.length) return null;
-    var n = (dayNumber() + offset) % list.length;
+    var order = shuffledOrder(name, list.length);
+    var n = position % list.length;
     if (n < 0) n += list.length;
-    return list[n];
+    return list[order[n]];
   }
 
   function renderQuiz() {
@@ -814,7 +837,7 @@
       html += '<div class="qLabel">오늘의 고등 영단어 · 눌러서 뜻 확인</div>';
       var list = Q.vocab || [];
       for (var k = 0; k < 3 && k < list.length; k++) {
-        var w = pickItem(list, (quizOffset * 3) + k + dayNumber() * 2);
+        var w = pickItem('vocab', (dayNumber() + quizOffset) * 3 + k);
         var key = 'v' + k;
         html += '<button type="button" class="word' + (quizOpened[key] ? ' open' : '') + '" data-action="openAnswer" data-key="' + key + '">' +
           '<div class="wEn">' + esc(w[0]) + '</div>' +
@@ -824,7 +847,7 @@
       }
       html += '<button type="button" class="nextBtn" data-action="nextQuiz">다른 단어 ▶</button>';
     } else {
-      var item = pickItem(Q[quizTab], quizOffset);
+      var item = pickItem(quizTab, dayNumber() + quizOffset);
       if (!item) { $('quizBody').innerHTML = '<div class="empty">문제가 없어요</div>'; return; }
       var opened = !!quizOpened.a;
       html += '<div class="qLabel">' + (quizTab === 'quiz' ? (quizOffset ? '상식 퀴즈' : '오늘의 상식 퀴즈') : (quizOffset ? '넌센스 퀴즈' : '오늘의 넌센스')) + '</div>' +
