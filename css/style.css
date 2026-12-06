@@ -60,6 +60,18 @@ input, textarea {
 #date { font-size: 1.45rem; color: #c5d1e3; margin-top: .45rem; font-weight: 600; }
 
 #weatherBox { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-right: 1.4rem; max-width: 24rem; }
+#locBtn {
+  display: inline-block; background: #222b3e; color: #c5d1e3;
+  font-size: 1rem; font-weight: 700; height: 2.2rem; line-height: 2.2rem;
+  padding: 0 .8rem; border-radius: 1.1rem; margin-bottom: .3rem;
+  max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.locRow { display: -webkit-flex; display: flex; }
+.locRow .inp { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+.locRow .mBtn { -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+.locHelp { font-size: .95rem; color: #7d8ba3; margin-top: .4rem; line-height: 1.4; }
+#locResults .chip { line-height: 1.2; height: auto; min-height: 2.8rem; padding: .6rem 1rem; text-align: left; }
+#locResults .sub { display: block; font-size: .85rem; color: #9fb3d1; font-weight: 600; margin-top: .15rem; }
 #wNow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
 #wIcon { font-size: 3.4rem; line-height: 1; margin-right: .6rem; }
 #wTemp { font-size: 2.6rem; font-weight: 800; margin-right: .5rem; }

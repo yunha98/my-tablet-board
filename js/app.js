@@ -295,8 +295,19 @@
     return { label: '매우나쁨', cls: 'g4', lv: 4 };
   }
 
+  /* ---------- 날씨 지역 (태블릿에서 고른 지역 > config.js 기본값) ---------- */
+  function getLoc() {
+    var l = store.get('location', null);
+    if (l && typeof l.lat === 'number' && typeof l.lon === 'number') return l;
+    return { name: C.LOCATION_NAME || '우리동네', lat: C.LAT, lon: C.LON };
+  }
+  function renderLocName() {
+    $('locName').textContent = getLoc().name || '지역 선택';
+  }
+
   function loadWeather() {
-    var lat = C.LAT, lon = C.LON;
+    var loc = getLoc();
+    var lat = loc.lat, lon = loc.lon;
     var wUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
       '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m' +
       '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
@@ -305,7 +316,10 @@
     var aUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + lat + '&longitude=' + lon +
       '&current=pm10,pm2_5&timezone=Asia%2FSeoul';
 
+    function stale() { var c = getLoc(); return c.lat !== lat || c.lon !== lon; } // 그 사이 지역을 바꿨으면 버림
+
     getJSON(wUrl, function (err, data) {
+      if (stale()) return;
       if (err || !data || !data.current) {
         setStatus('weather', '날씨 실패(' + (err ? err.message : '?') + ')');
         var cached = store.get('weather', null);
@@ -320,6 +334,7 @@
     });
 
     getJSON(aUrl, function (err, data) {
+      if (stale()) return;
       if (err || !data || !data.current) {
         var cached = store.get('air', null);
         if (cached) safe('미세먼지', function () { renderAir(cached); });
@@ -677,6 +692,105 @@
   ACTIONS.closeModal = closeModal;
 
   /* =====================================================
+   * 날씨 지역 바꾸기
+   *  - 지역 이름 검색 (Open-Meteo 지명 검색: 무료, API 키 필요 없음)
+   *  - 자주 쓰는 도시 바로 고르기
+   *  - 현재 위치 (태블릿 위치 권한이 있을 때)
+   * ===================================================== */
+  var QUICK_CITIES = [
+    ['서울', 37.5665, 126.9780], ['부산', 35.1796, 129.0756], ['대구', 35.8714, 128.6014],
+    ['인천', 37.4563, 126.7052], ['광주', 35.1595, 126.8526], ['대전', 36.3504, 127.3845],
+    ['울산', 35.5384, 129.3114], ['세종', 36.4800, 127.2890], ['수원', 37.2636, 127.0286],
+    ['춘천', 37.8813, 127.7298], ['전주', 35.8242, 127.1480], ['제주', 33.4996, 126.5312]
+  ];
+
+  function locChip(name, sub, lat, lon) {
+    return '<button type="button" class="chip" data-action="pickLocation" data-name="' + esc(name) +
+      '" data-lat="' + lat + '" data-lon="' + lon + '">' + esc(name) +
+      (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</button>';
+  }
+
+  ACTIONS.openLocationModal = function () {
+    var quick = '<div class="chips">';
+    for (var i = 0; i < QUICK_CITIES.length; i++) {
+      quick += locChip(QUICK_CITIES[i][0], '', QUICK_CITIES[i][1], QUICK_CITIES[i][2]);
+    }
+    quick += '</div>';
+    openModal(
+      '<h3>📍 날씨 지역 바꾸기</h3>' +
+      '<div class="field"><label>지역 이름으로 찾기</label>' +
+      '<div class="locRow"><input id="locQuery" class="inp" type="text" maxlength="30" placeholder="예) 강남구, 분당, 해운대">' +
+      '<button type="button" class="mBtn primary" data-action="searchLocation">찾기</button></div>' +
+      '<div class="locHelp">시·구·군 이름으로 찾으면 잘 나와요. 동 이름은 안 나올 수 있어요.</div>' +
+      '<div id="locResults"></div></div>' +
+      '<div class="field"><label>바로 고르기</label>' + quick + '</div>' +
+      '<div class="field"><button type="button" class="chip" data-action="useMyLocation">🎯 태블릿 현재 위치로</button></div>' +
+      '<div class="mBtns"><button type="button" class="mBtn" data-action="closeModal">닫기</button></div>',
+      { type: 'location' }
+    );
+  };
+
+  ACTIONS.searchLocation = function () {
+    var q = ($('locQuery').value || '').replace(/^\s+|\s+$/g, '');
+    if (!q) { toast('지역 이름을 적어주세요'); return; }
+    var box = $('locResults');
+    box.innerHTML = '<div class="locHelp">찾는 중...</div>';
+    var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) +
+      '&count=8&language=ko&format=json&countryCode=KR';
+    getJSON(url, function (err, data) {
+      if (!$('locResults')) return; // 그 사이 창을 닫았으면 무시
+      if (err) { box.innerHTML = '<div class="locHelp">검색 실패 (' + esc(err.message) + ')</div>'; return; }
+      var list = (data && data.results) || [];
+      if (!list.length) {
+        box.innerHTML = '<div class="locHelp">"' + esc(q) + '" 검색 결과가 없어요. 시·구 이름으로 다시 찾아보세요.</div>';
+        return;
+      }
+      var html = '<div class="locHelp">눌러서 고르세요</div><div class="chips">';
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        var sub = [];
+        if (r.admin1) sub.push(r.admin1);
+        if (r.admin2 && r.admin2 !== r.name) sub.push(r.admin2);
+        html += locChip(r.name, sub.join(' '), r.latitude, r.longitude);
+      }
+      box.innerHTML = html + '</div>';
+    });
+  };
+
+  function setLocation(name, lat, lon) {
+    if (isNaN(lat) || isNaN(lon)) { toast('위치 정보가 이상해요', true); return; }
+    store.set('location', { name: name, lat: lat, lon: lon });
+    // 이전 지역 날씨가 잠깐이라도 보이지 않게 지우기
+    store.set('weather', null);
+    store.set('air', null);
+    $('wDesc').textContent = '날씨 불러오는 중';
+    $('wTemp').textContent = '--';
+    $('wIcon').textContent = '⏳';
+    $('wSub').textContent = '';
+    $('hourly').innerHTML = '';
+    renderLocName();
+    if (modalState && modalState.type === 'location') closeModal();
+    loadWeather();
+    toast('📍 ' + name + ' 날씨로 바꿨어요');
+  }
+
+  ACTIONS.pickLocation = function (el) {
+    setLocation(el.getAttribute('data-name'), parseFloat(el.getAttribute('data-lat')), parseFloat(el.getAttribute('data-lon')));
+  };
+
+  ACTIONS.useMyLocation = function () {
+    if (!navigator.geolocation) { toast('이 태블릿은 위치 기능을 쓸 수 없어요', true); return; }
+    toast('현재 위치 찾는 중...');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = Math.round(pos.coords.latitude * 10000) / 10000;
+      var lon = Math.round(pos.coords.longitude * 10000) / 10000;
+      setLocation('현재 위치', lat, lon);
+    }, function () {
+      toast('위치를 못 찾았어요. 위치 권한을 켜거나 이름으로 찾아주세요', true);
+    }, { timeout: 15000, maximumAge: 600000 });
+  };
+
+  /* =====================================================
    * 5. 오늘의 퀴즈 / 넌센스 / 영단어
    * ===================================================== */
   var quizTab = store.get('quizTab', 'quiz');
@@ -906,6 +1020,21 @@
     }
   }
 
+  /* 예전 이름(첫째/둘째)으로 저장된 메모·일정을 새 이름으로 바꾸기 (한 번만) */
+  var RENAMES = { '첫째': '현성', '둘째': '현영' };
+  function migrateNames() {
+    if (store.get('renamedV2', false)) return;
+    var keys = ['memos', 'events'];
+    for (var k = 0; k < keys.length; k++) {
+      var list = store.get(keys[k], []);
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && RENAMES.hasOwnProperty(list[i].who)) list[i].who = RENAMES[list[i].who];
+      }
+      store.set(keys[k], list);
+    }
+    store.set('renamedV2', true);
+  }
+
   function webviewVersion() {
     var m = navigator.userAgent.match(/Chrome\/(\d+)/);
     return m ? 'WebView ' + m[1] : '';
@@ -921,6 +1050,16 @@
 
     safe('터치', setupTouch);
     safe('주소설정', readUrlParams);
+    safe('이름변경', migrateNames);
+    safe('지역', renderLocName);
+    /* 지역 검색칸에서 키보드 '완료/엔터'를 누르면 바로 검색 */
+    document.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if (t && t.id === 'locQuery' && (e.keyCode === 13 || e.key === 'Enter')) {
+        if (e.preventDefault) e.preventDefault();
+        safe('지역검색', ACTIONS.searchLocation);
+      }
+    }, false);
     safe('시계', updateClock);
     safe('메모', renderMemos);
     safe('일정', renderCalendar);
