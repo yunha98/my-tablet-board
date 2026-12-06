@@ -1,1619 +1,1821 @@
-
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="dark">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#10151c">
-<title>Family Home Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>우리집 스마트 대시보드 & 디지털 액자</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Pretendard & JetBrains Mono -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 전체 화면 및 터치 최적화 */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090d16;
+            color: #f1f5f9;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
 
-<style>
-:root {
-    color-scheme: dark;
-    --bg: #10151c;
-    --card: #1c2530;
-    --border: #303d49;
-    --text: #e3e9ef;
-    --muted: #a7b8c8;
-    --accent: #a3dfcd;
-}
+        /* 커스텀 스크롤바 (다크모드) */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.8);
+        }
 
-* {
-    box-sizing: border-box;
-}
+        /* 디지털 액자 페이드 애니메이션 */
+        .frame-slide {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            transition: opacity 1.5s ease-in-out, transform 12s ease-out;
+            transform: scale(1.0);
+        }
+        .frame-slide.active {
+            opacity: 1;
+            transform: scale(1.04);
+        }
 
-body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 16px system-ui, sans-serif;
-}
+        /* 타이머 종료 시 깜빡임 애니메이션 */
+        @keyframes pulseAlert {
+            0%, 100% { background-color: rgba(220, 38, 38, 0.25); border-color: #ef4444; }
+            50% { background-color: rgba(220, 38, 38, 0.55); border-color: #fca5a5; }
+        }
+        .timer-finished {
+            animation: pulseAlert 1s infinite;
+        }
 
-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 24px;
-}
+        /* 포스트잇 스타일 */
+        .sticky-note {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .sticky-note:active {
+            transform: scale(0.98);
+        }
 
-header strong {
-    margin-right: auto;
-    letter-spacing: 3px;
-}
+        /* 바둑판 형태 2x2 엄격 고정 그리드 */
+        .checkerboard-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+        }
 
-main {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    gap: 14px;
-    padding: 0 20px 20px;
-    height: calc(100dvh - 70px);
-    min-height: 560px;
-}
-
-section {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 20px;
-    overflow: auto;
-}
-
-h2 {
-    font-size: 15px;
-    color: var(--muted);
-    margin: 0 0 12px;
-    letter-spacing: 1px;
-}
-
-button, input, textarea, select {
-    font: inherit;
-    color: inherit;
-    background: #293746;
-    border: 1px solid #405061;
-    border-radius: 10px;
-    padding: 10px;
-    min-width: 0;
-}
-
-button {
-    cursor: pointer;
-    touch-action: manipulation;
-}
-
-button:hover {
-    background: #3c5060;
-}
-
-button.primary {
-    background: #285e53;
-}
-
-input, textarea {
-    max-width: 100%;
-}
-
-textarea {
-    width: 100%;
-    resize: vertical;
-}
-
-form, .line {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-    margin: 8px 0;
-}
-
-form input:first-child {
-    flex: 1;
-}
-
-small {
-    color: var(--muted);
-}
-
-a {
-    color: #9dc9e0;
-}
-
-.clock {
-    font-size: clamp(36px, 6vw, 82px);
-    font-weight: 300;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-}
-
-.timer {
-    text-align: center;
-    color: var(--accent);
-    margin-bottom: 15px;
-}
-
-.quick {
-    display: flex;
-    gap: 8px;
-}
-
-.quick button {
-    flex: 1;
-    padding: 14px;
-}
-
-ul {
-    padding: 0;
-    list-style: none;
-    margin: 8px 0;
-}
-
-li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 7px 0;
-    border-bottom: 1px solid #34414d;
-}
-
-li span {
-    flex: 1;
-    overflow-wrap: anywhere;
-}
-
-li button {
-    padding: 5px 10px;
-}
-
-input[type="checkbox"] {
-    width: 22px;
-    height: 22px;
-    accent-color: #78bda9;
-}
-
-.done {
-    text-decoration: line-through;
-    opacity: .55;
-}
-
-.note {
-    background: #403c2e;
-    color: #f0dfae;
-    padding: 12px;
-    border-radius: 10px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-#weather, #dust {
-    margin: 8px 0;
-    line-height: 1.6;
-}
-
-#todayChore {
-    background: #293746;
-    padding: 14px;
-    border-radius: 10px;
-    margin-bottom: 10px;
-}
-
-/* 디지털 액자 */
-
-#frame {
-    position: fixed;
-    inset: 0;
-    background: radial-gradient(
-        ellipse at 30% 20%,
-        #344d50,
-        #101820 75%
-    );
-    z-index: 5;
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-}
-
-#frame img {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    background: #080b10;
-}
-
-#frameInfo {
-    position: absolute;
-    bottom: 5%;
-    left: 5%;
-    text-shadow: 0 2px 10px #000;
-    background: #0005;
-    padding: 12px 20px;
-    border-radius: 16px;
-}
-
-#frameClock {
-    font-size: clamp(40px, 6vw, 80px);
-    font-weight: 300;
-    font-variant-numeric: tabular-nums;
-}
-
-#placeholder {
-    text-align: center;
-    color: #c4d4d4;
-    padding: 20px;
-}
-
-[hidden] {
-    display: none !important;
-}
-
-/* 설정창 */
-
-dialog {
-    background: var(--card);
-    color: var(--text);
-    border: 1px solid #405061;
-    border-radius: 18px;
-    width: min(650px, 94vw);
-    max-height: 90vh;
-    overflow: auto;
-    padding: 24px;
-}
-
-dialog::backdrop {
-    background: #000a;
-}
-
-label {
-    display: block;
-    margin: 8px 0;
-}
-
-#chores input {
-    width: 75%;
-}
-
-#status {
-    color: #e9c58b;
-}
-
-#alarm {
-    position: fixed;
-    z-index: 10;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #764d30;
-    padding: 16px;
-    border-radius: 16px;
-    box-shadow: 0 4px 30px #0008;
-}
-
-@media (max-width: 650px) {
-    main {
-        height: auto;
-        grid-template-columns: 1fr;
-        grid-template-rows: auto;
-    }
-
-    header {
-        flex-wrap: wrap;
-    }
-
-    section {
-        min-height: 240px;
-    }
-}
-</style>
+        /* Fully Kiosk / Android WebView 모달 렌더링 보장 */
+        .kiosk-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background-color: rgba(0, 0, 0, 0.88);
+            pointer-events: auto;
+        }
+        button, label[for], input, select, textarea {
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+        /* 아이콘(svg)이 터치/클릭 이벤트를 가로채지 않도록 설정 */
+        button svg, button i, [data-lucide] {
+            pointer-events: none;
+        }
+    </style>
 </head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased">
 
-<body>
+    <!-- ===================================================================== -->
+    <!-- 1. 디지털 액자 모드 (기본 대기 화면 - 전체 화면 터치 시 대시보드 전환)  -->
+    <!-- ===================================================================== -->
+    <div id="photo-frame-view" onclick="switchToDashboard(event)" class="relative w-screen h-screen overflow-hidden bg-black cursor-pointer">
+        <!-- 슬라이드쇼 이미지 레이어 (크로스페이드용 2장) -->
+        <img id="slide-img-1" class="frame-slide active" src="" alt="가족 디지털 액자 사진 1">
+        <img id="slide-img-2" class="frame-slide" src="" alt="가족 디지털 액자 사진 2">
 
-<!-- 상단 메뉴 -->
+        <!-- 상단/하단 은은한 그라데이션 비네팅 -->
+        <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/45 pointer-events-none"></div>
 
-<header>
-    <strong>FAMILY HOME</strong>
-    <small id="status"></small>
-    <button id="photoMode">🖼 액자</button>
-    <button id="full">⛶ 전체화면</button>
-    <button id="settings">⚙ 설정</button>
-</header>
-
-<main>
-
-    <!-- 01. 시간 및 날씨 -->
-
-    <section>
-        <h2>01 · TIME & WEATHER</h2>
-
-        <div class="clock" id="clock"></div>
-        <div id="date"></div>
-
-        <form id="cityForm">
-            <input
-                id="city"
-                placeholder="지역명 (예: 대전)"
-                required
-            >
-            <button>검색</button>
-        </form>
-
-        <div id="weather">
-            지역을 입력해 주세요.
+        <!-- 우측 상단 컨트롤 버튼 (버블링 차단으로 액자 터치 전환과 분리) -->
+        <div onclick="event.stopPropagation()" class="absolute top-5 right-5 z-20 flex items-center gap-2.5">
+            <button onclick="openPhotoSettingsModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800/90 backdrop-blur-md border border-white/15 text-slate-100 text-sm font-medium shadow-lg transition">
+                <i data-lucide="images" class="w-4 h-4 text-sky-400"></i>
+                <span>사진 설정</span>
+            </button>
+            <button onclick="toggleFullScreen()" class="flex items-center gap-2 px-4 py-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800/90 backdrop-blur-md border border-white/15 text-slate-100 text-sm font-medium shadow-lg transition" title="전체화면 전환">
+                <i data-lucide="maximize" id="fullscreen-icon-frame" class="w-4 h-4 text-emerald-400"></i>
+                <span>전체화면</span>
+            </button>
         </div>
 
-        <div id="dust"></div>
-        <small id="weatherTime"></small>
-
-        <br>
-
-        <small>
-            자료:
-            <a href="https://open-meteo.com/"
-               target="_blank"
-               rel="noopener">
-                Open-Meteo
-            </a>
-            · CAMS 대기질 모델 추정값
-        </small>
-    </section>
-
-    <!-- 02. 생활 타이머 -->
-
-    <section>
-        <h2>02 · KITCHEN TIMER</h2>
-
-        <div class="clock timer" id="timer">
-            00:00
+        <!-- 좌측 하단: 은은한 시계 및 날짜 오버레이 -->
+        <div class="absolute bottom-7 left-8 z-10 pointer-events-none select-none">
+            <div id="frame-clock" class="text-5xl sm:text-7xl font-bold font-mono tracking-tight text-white/95 drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)]">
+                00:00
+            </div>
+            <div id="frame-date" class="text-base sm:text-xl font-medium text-slate-200/90 mt-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+                2026년 12월 6일 일요일
+            </div>
         </div>
 
-        <div class="quick">
-            <button data-min="3">3분</button>
-            <button data-min="5">5분</button>
-            <button data-min="10">10분</button>
+        <!-- 우측 하단: 미니 날씨 배지 & 터치 안내 -->
+        <div class="absolute bottom-7 right-8 z-10 flex flex-col items-end gap-2.5 pointer-events-none">
+            <div id="frame-weather-badge" class="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/60 backdrop-blur-md border border-white/10 text-white shadow-lg">
+                <span id="frame-weather-icon" class="text-2xl">⛅</span>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="frame-weather-temp" class="text-lg font-bold">--°</span>
+                        <span id="frame-weather-loc" class="text-xs text-slate-300">위치 설정</span>
+                    </div>
+                    <div id="frame-weather-dust" class="text-xs text-emerald-400 mt-0.5">미세먼지 확인중</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs text-white/70 bg-black/40 backdrop-blur-sm px-3 py-1 rounded-full border border-white/10">
+                <i data-lucide="hand" class="w-3.5 h-3.5 text-amber-300"></i>
+                <span>화면을 터치하면 가족 대시보드가 열립니다</span>
+            </div>
         </div>
-
-        <form id="timerForm">
-            <input
-                id="minutes"
-                type="number"
-                min="0"
-                max="1440"
-                value="5"
-                aria-label="분"
-            > 분
-
-            <input
-                id="seconds"
-                type="number"
-                min="0"
-                max="59"
-                value="0"
-                aria-label="초"
-            > 초
-
-            <button class="primary">시작</button>
-        </form>
-
-        <div class="line">
-            <button id="pause">일시정지</button>
-            <button id="reset">초기화</button>
-            <button id="testSound">알림음 테스트</button>
-        </div>
-    </section>
-
-    <!-- 03. 가족 일정 및 집안일 -->
-
-    <section>
-        <h2>03 · FAMILY CALENDAR</h2>
-
-        <ul id="events"></ul>
-
-        <form id="eventForm">
-            <input
-                id="eventName"
-                placeholder="기념일 이름"
-                required
-            >
-
-            <input
-                id="eventDate"
-                type="date"
-                required
-            >
-
-            <label>
-                <input id="annual" type="checkbox" checked>
-                매년
-            </label>
-
-            <button>추가</button>
-        </form>
-
-        <h2>♻ 오늘의 집안일</h2>
-
-        <div id="todayChore"></div>
-
-        <button id="editChores">
-            요일별 안내 편집
-        </button>
-    </section>
-
-    <!-- 04. 가족 메모 및 장보기 -->
-
-    <section>
-        <h2>04 · FAMILY BOARD</h2>
-
-        <form id="noteForm">
-            <input
-                id="noteText"
-                placeholder="가족에게 남길 메모"
-                required
-            >
-            <button>추가</button>
-        </form>
-
-        <ul id="notes"></ul>
-
-        <h2>🛒 장보기 체크리스트</h2>
-
-        <form id="shopForm">
-            <input
-                id="shopText"
-                placeholder="살 물건"
-                required
-            >
-            <button>추가</button>
-        </form>
-
-        <ul id="shopping"></ul>
-
-        <button id="clearDone">
-            완료 항목 삭제
-        </button>
-    </section>
-
-</main>
-
-<!-- 디지털 액자 화면 -->
-
-<div id="frame"
-     role="button"
-     tabindex="0"
-     aria-label="터치하여 대시보드 열기">
-
-    <div id="placeholder">
-        <h1>우리 가족의 공간</h1>
-        <p>화면을 터치하고 설정에서 사진을 추가하세요.</p>
     </div>
 
-    <img id="frameImage" alt="가족 액자" hidden>
+    <!-- ===================================================================== -->
+    <!-- 2. 가족 스마트 대시보드 모드 (2x2 바둑판 4분할 그리드)                 -->
+    <!-- ===================================================================== -->
+    <div id="dashboard-view" class="hidden w-screen h-screen overflow-hidden flex flex-col p-2.5 sm:p-3.5 gap-2.5 sm:gap-3 bg-slate-950">
+        
+        <!-- 대시보드 최상단 슬림 헤더 -->
+        <header class="flex items-center justify-between px-3 py-1.5 bg-slate-900/90 border border-slate-800 rounded-2xl shrink-0">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                </div>
+                <h1 class="text-sm sm:text-base font-bold text-slate-100 tracking-tight">우리집 스마트 대시보드</h1>
+                <span id="auto-return-badge" class="hidden md:inline-flex items-center gap-1 text-xs text-slate-400 bg-slate-800/80 px-2.5 py-0.5 rounded-full">
+                    <i data-lucide="clock" class="w-3 h-3"></i>
+                    <span id="idle-timer-text">미조작 시 액자 복귀</span>
+                </span>
+            </div>
 
-    <div id="frameInfo">
-        <div id="frameClock"></div>
-        <div id="frameDate"></div>
-        <small>터치하여 대시보드 열기</small>
+            <div class="flex items-center gap-2">
+                <button onclick="openPhotoSettingsModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition">
+                    <i data-lucide="image-plus" class="w-4 h-4 text-sky-400"></i>
+                    <span>액자 사진 관리</span>
+                </button>
+                <button onclick="toggleFullScreen()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition" title="전체화면">
+                    <i data-lucide="maximize" id="fullscreen-icon-dash" class="w-4 h-4 text-emerald-400"></i>
+                    <span class="hidden sm:inline">전체화면</span>
+                </button>
+                <button onclick="switchToFrame()" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-md shadow-indigo-950/50 transition">
+                    <i data-lucide="monitor-play" class="w-4 h-4"></i>
+                    <span>액자 모드</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 2x2 바둑판 메인 그리드 영역 (어떤 해상도에서도 2열 x 2행 유지) -->
+        <main class="checkerboard-grid gap-2.5 sm:gap-3 flex-1 min-h-0 min-w-0">
+
+            <!-- =============================================================== -->
+            <!-- [구역 1: 상단 좌측] 실시간 시계 & 날씨/미세먼지 위젯             -->
+            <!-- =============================================================== -->
+            <section class="bg-slate-900/95 border border-slate-800/90 rounded-2xl p-3 sm:p-4 flex flex-col justify-between shadow-lg min-h-0 min-w-0 overflow-hidden">
+                <!-- 상단: 날짜 및 시계 -->
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div id="dash-date" class="text-slate-400 text-xs sm:text-sm lg:text-base font-medium truncate">2026년 12월 6일 일요일</div>
+                        <div class="flex items-baseline gap-1.5 mt-0.5">
+                            <span id="dash-time-hm" class="text-3xl sm:text-5xl lg:text-6xl font-bold font-mono tracking-tight text-white">00:00</span>
+                            <span id="dash-time-s" class="text-lg sm:text-2xl lg:text-3xl font-bold font-mono text-indigo-400">00</span>
+                        </div>
+                    </div>
+
+                    <!-- 지역 검색 입력창 -->
+                    <form onsubmit="handleWeatherSearch(event)" class="flex items-center gap-1 bg-slate-950/80 border border-slate-800 rounded-xl p-1 shrink-0">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400 ml-1.5 shrink-0"></i>
+                        <input type="text" id="city-input" placeholder="지역 (예: 서울, 분당)" class="bg-transparent text-xs sm:text-sm text-white placeholder-slate-500 w-20 sm:w-28 lg:w-32 focus:outline-none px-1">
+                        <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium transition shrink-0">
+                            검색
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 하단: 날씨 및 미세먼지 카드 -->
+                <div class="grid grid-cols-2 gap-2 sm:gap-3 mt-1.5 min-h-0">
+                    <!-- 현재 날씨 -->
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5 sm:p-3 flex items-center justify-between min-w-0">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span id="weather-city-name" class="text-xs sm:text-sm font-semibold text-slate-300 truncate">대전 유성구</span>
+                                <span id="weather-loading" class="hidden w-3 h-3 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin shrink-0"></span>
+                            </div>
+                            <div class="flex items-baseline gap-1.5 sm:gap-2 mt-0.5 sm:mt-1">
+                                <span id="weather-temp" class="text-xl sm:text-3xl font-bold text-white">--°C</span>
+                                <span id="weather-desc" class="text-xs sm:text-sm text-slate-400 truncate">불러오는 중</span>
+                            </div>
+                            <div id="weather-minmax" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">습도 --% · 풍속 --m/s</div>
+                        </div>
+                        <div id="weather-emoji" class="text-2xl sm:text-4xl shrink-0 ml-1">⛅</div>
+                    </div>
+
+                    <!-- 미세먼지 & 초미세먼지 -->
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs sm:text-sm font-semibold text-slate-300 truncate">대기질</span>
+                            <span id="air-overall-badge" class="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 shrink-0">좋음</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5 sm:gap-2 mt-1">
+                            <div class="bg-slate-900/90 rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5 border border-slate-800/60 min-w-0">
+                                <div class="text-[10px] sm:text-[11px] text-slate-400 truncate">미세 PM10</div>
+                                <div class="flex items-baseline justify-between mt-0.5 gap-1">
+                                    <span id="pm10-val" class="text-xs sm:text-base font-bold font-mono text-slate-100">--</span>
+                                    <span id="pm10-grade" class="text-[10px] sm:text-[11px] font-semibold text-emerald-400 shrink-0">-</span>
+                                </div>
+                            </div>
+                            <div class="bg-slate-900/90 rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5 border border-slate-800/60 min-w-0">
+                                <div class="text-[10px] sm:text-[11px] text-slate-400 truncate">초미세 2.5</div>
+                                <div class="flex items-baseline justify-between mt-0.5 gap-1">
+                                    <span id="pm25-val" class="text-xs sm:text-base font-bold font-mono text-slate-100">--</span>
+                                    <span id="pm25-grade" class="text-[10px] sm:text-[11px] font-semibold text-emerald-400 shrink-0">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- [구역 2: 상단 우측] 원터치 주방/생활 타이머                      -->
+            <!-- =============================================================== -->
+            <section id="timer-card" class="bg-slate-900/95 border border-slate-800/90 rounded-2xl p-3 sm:p-4 flex flex-col justify-between shadow-lg min-h-0 min-w-0 overflow-hidden transition-colors">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        <i data-lucide="timer" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0"></i>
+                        <h2 class="text-sm sm:text-lg font-bold text-slate-100 truncate">주방 · 생활 타이머</h2>
+                    </div>
+                    <!-- 원터치 빠른 프리셋 버튼 -->
+                    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                        <button onclick="setQuickTimer(180)" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 hover:text-amber-300 hover:border-amber-500/40 border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 transition active:scale-95">3분</button>
+                        <button onclick="setQuickTimer(300)" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 hover:text-amber-300 hover:border-amber-500/40 border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 transition active:scale-95">5분</button>
+                        <button onclick="setQuickTimer(600)" class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 hover:text-amber-300 hover:border-amber-500/40 border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 transition active:scale-95">10분</button>
+                    </div>
+                </div>
+
+                <!-- 타이머 디스플레이 및 프로그레스 바 -->
+                <div class="my-auto flex flex-col items-center justify-center">
+                    <div id="timer-display" class="text-4xl sm:text-5xl lg:text-6xl font-bold font-mono tracking-wider text-white">03:00</div>
+                    <div id="timer-status-text" class="text-[11px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1">버튼을 눌러 타이머를 시작하세요</div>
+                    <!-- 진행 막대 -->
+                    <div class="w-full max-w-md h-1.5 sm:h-2 bg-slate-800 rounded-full overflow-hidden mt-2">
+                        <div id="timer-progress-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <!-- 하단: 직접 입력 및 제어 버튼 -->
+                <div class="flex items-center justify-between gap-1.5 sm:gap-2 pt-1">
+                    <!-- 분/초 직접 설정 -->
+                    <div class="flex items-center gap-1 bg-slate-950/80 border border-slate-800 rounded-xl px-2 py-1 shrink-0">
+                        <input type="number" id="custom-min" min="0" max="99" placeholder="분" class="w-8 sm:w-10 bg-transparent text-center text-xs sm:text-sm font-mono text-white focus:outline-none">
+                        <span class="text-slate-500 font-bold">:</span>
+                        <input type="number" id="custom-sec" min="0" max="59" placeholder="초" class="w-8 sm:w-10 bg-transparent text-center text-xs sm:text-sm font-mono text-white focus:outline-none">
+                        <button onclick="applyCustomTimer()" class="ml-0.5 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] sm:text-xs font-medium text-slate-300 transition">설정</button>
+                    </div>
+
+                    <!-- 시작 / 일시정지 / 초기화 / 알림끄기 버튼 -->
+                    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        <button id="timer-start-btn" onclick="toggleTimer()" class="flex items-center gap-1 sm:gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm shadow-md transition">
+                            <i data-lucide="play" class="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current"></i>
+                            <span>시작</span>
+                        </button>
+                        <button id="timer-stop-alarm-btn" onclick="stopTimerAlarm()" class="hidden flex items-center gap-1 sm:gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-xs sm:text-sm animate-bounce shadow-md transition">
+                            <i data-lucide="bell-off" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+                            <span>알림 끄기</span>
+                        </button>
+                        <button onclick="resetTimer()" class="flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-medium text-xs sm:text-sm transition">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+                            <span>초기화</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- [구역 3: 하단 좌측] 요일별 분리수거/집안일 & 가족 기념일 D-Day  -->
+            <!-- =============================================================== -->
+            <section class="bg-slate-900/95 border border-slate-800/90 rounded-2xl p-3 sm:p-4 flex flex-col gap-2.5 shadow-lg min-h-0 min-w-0 overflow-hidden">
+                <!-- 상단: 오늘의 분리수거 / 집안일 자동 안내 배너 -->
+                <div class="bg-gradient-to-r from-emerald-950/90 to-teal-950/70 border border-emerald-700/40 rounded-xl p-2.5 sm:p-3 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                            <i data-lucide="recycle" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span id="today-chore-day-badge" class="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">오늘의 안내</span>
+                                <span class="text-[11px] text-emerald-400/80 hidden sm:inline">요일별 자동 알림</span>
+                            </div>
+                            <p id="today-chore-text" class="text-xs sm:text-sm lg:text-base font-bold text-white truncate mt-0.5">일요일: 주간 정리 및 다음 주 준비</p>
+                        </div>
+                    </div>
+                    <button onclick="openChoreModal()" class="p-1.5 sm:p-2 rounded-xl bg-emerald-900/60 hover:bg-emerald-800/80 text-emerald-200 transition shrink-0" title="요일별 안내 문구 수정">
+                        <i data-lucide="settings-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- 하단: 가족 기념일 D-Day 카운터 -->
+                <div class="flex-1 flex flex-col min-h-0">
+                    <div class="flex items-center justify-between mb-1.5 sm:mb-2 shrink-0">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="calendar-heart" class="w-4 h-4 text-rose-400"></i>
+                            <h2 class="text-xs sm:text-sm lg:text-base font-bold text-slate-200">가족 기념일 · D-Day</h2>
+                        </div>
+                        <button onclick="openDdayModal()" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] sm:text-xs font-medium text-rose-300 transition">
+                            <i data-lucide="plus" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
+                            <span>기념일 추가</span>
+                        </button>
+                    </div>
+
+                    <!-- D-Day 리스트 스크롤 영역 -->
+                    <div id="dday-list" class="flex-1 overflow-y-auto space-y-1.5 sm:space-y-2 pr-1">
+                        <!-- JS로 렌더링됨 -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- [구역 4: 하단 우측] 가족 포스트잇 메모장 & 장보기 체크리스트     -->
+            <!-- =============================================================== -->
+            <section class="bg-slate-900/95 border border-slate-800/90 rounded-2xl p-3 sm:p-4 flex flex-col shadow-lg min-h-0 min-w-0 overflow-hidden">
+                <!-- 탭 전환 헤더 -->
+                <div class="flex items-center justify-between gap-2 mb-2 sm:mb-2.5 shrink-0">
+                    <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button id="tab-btn-memo" onclick="switchRightTab('memo')" class="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white transition">
+                            <i data-lucide="sticky-note" class="w-3.5 h-3.5"></i>
+                            <span>포스트잇</span>
+                            <span id="memo-count-badge" class="text-[10px] sm:text-[11px] bg-black/25 px-1.5 rounded-full">0</span>
+                        </button>
+                        <button id="tab-btn-shop" onclick="switchRightTab('shop')" class="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 transition">
+                            <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+                            <span>장보기</span>
+                            <span id="shop-count-badge" class="text-[10px] sm:text-[11px] bg-slate-800 px-1.5 rounded-full">0</span>
+                        </button>
+                    </div>
+
+                    <!-- 탭별 우측 액션 버튼 -->
+                    <div id="memo-header-actions" class="shrink-0">
+                        <button onclick="openMemoModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-300 text-xs font-semibold transition">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>새 메모</span>
+                        </button>
+                    </div>
+                    <div id="shop-header-actions" class="hidden shrink-0">
+                        <button onclick="clearCompletedShopping()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-slate-400 text-xs font-medium transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>완료 삭제</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 뷰 A: 가족 포스트잇 메모장 -->
+                <div id="view-memo" class="flex-1 overflow-y-auto pr-1">
+                    <div id="memo-grid" class="grid grid-cols-2 gap-2 sm:gap-2.5">
+                        <!-- JS로 렌더링됨 -->
+                    </div>
+                </div>
+
+                <!-- 뷰 B: 장보기 체크리스트 -->
+                <div id="view-shop" class="hidden flex-1 flex flex-col min-h-0">
+                    <form onsubmit="addShoppingItem(event)" class="flex items-center gap-1.5 sm:gap-2 mb-2 shrink-0">
+                        <input type="text" id="shop-input" placeholder="살 물건 입력 (예: 우유, 계란...)" class="flex-1 min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 sm:py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                        <button type="submit" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition shrink-0">
+                            추가
+                        </button>
+                    </form>
+                    <div id="shop-list" class="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                        <!-- JS로 렌더링됨 -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
     </div>
 
-</div>
+    <!-- ===================================================================== -->
+    <!-- 모달 1: 디지털 액자 사진 소스 설정 (로컬 파일 선택 + 웹 URL 관리)       -->
+    <!-- ===================================================================== -->
+    <div id="photo-settings-modal" onclick="if(event.target===this) closeModal('photo-settings-modal')" class="hidden kiosk-modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="images" class="w-5 h-5 text-sky-400"></i>
+                    <h3 class="text-lg font-bold text-white">디지털 액자 사진 및 설정</h3>
+                </div>
+                <button onclick="closeModal('photo-settings-modal')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
 
-<!-- 타이머 종료 알림 -->
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                <!-- 1. 태블릿 로컬 저장공간 사진 불러오기 -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-100">📁 태블릿 저장공간에서 사진 선택</h4>
+                            <p class="text-xs text-slate-400 mt-0.5">기기 갤러리나 폴더에서 여러 장의 사진을 한 번에 선택할 수 있습니다.</p>
+                        </div>
+                        <label class="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-semibold transition">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i>
+                            <span>사진 파일 선택</span>
+                            <input type="file" id="local-photo-input" accept="image/*" multiple class="hidden" onchange="handleLocalPhotos(event)">
+                        </label>
+                    </div>
+                    <div id="local-photo-status" class="text-xs text-sky-400 mt-1">현재 불러온 로컬 사진: 0장</div>
+                </div>
 
-<div id="alarm" hidden>
-    ⏰ 타이머 종료!
-    <button id="stopAlarm">알림 끄기</button>
-</div>
+                <!-- 2. 웹 이미지 주소(URL) 추가 -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+                    <h4 class="text-sm font-bold text-slate-100 mb-1">🌐 웹 이미지 주소(URL) 추가</h4>
+                    <p class="text-xs text-slate-400 mb-3">인터넷 이미지 주소를 입력하면 브라우저에 영구 저장됩니다.</p>
+                    <form onsubmit="addPhotoUrl(event)" class="flex gap-2">
+                        <input type="url" id="photo-url-input" required placeholder="https://example.com/family-photo.jpg" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition shrink-0">URL 추가</button>
+                    </form>
+                </div>
 
-<!-- 설정창 -->
+                <!-- 3. 슬라이드쇼 전환 간격 및 자동 복귀 시간 설정 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                        <label class="text-xs font-bold text-slate-300 block mb-1.5">슬라이드 전환 간격</label>
+                        <select id="slide-interval-select" onchange="updateFrameSettings()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
+                            <option value="5000">5초마다 전환</option>
+                            <option value="10000" selected>10초마다 전환</option>
+                            <option value="20000">20초마다 전환</option>
+                            <option value="30000">30초마다 전환</option>
+                            <option value="60000">1분마다 전환</option>
+                        </select>
+                    </div>
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                        <label class="text-xs font-bold text-slate-300 block mb-1.5">대시보드 미조작 시 액자 자동 복귀</label>
+                        <select id="idle-timeout-select" onchange="updateFrameSettings()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
+                            <option value="0">자동 복귀 안 함 (수동 전환)</option>
+                            <option value="60000">1분 후 자동 복귀</option>
+                            <option value="180000" selected>3분 후 자동 복귀</option>
+                            <option value="300000">5분 후 자동 복귀</option>
+                        </select>
+                    </div>
+                </div>
 
-<dialog id="config">
+                <!-- 4. 등록된 사진 목록 미리보기 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-sm font-bold text-slate-200">현재 재생 목록 (<span id="total-photo-count">0</span>장)</h4>
+                        <button onclick="resetDefaultPhotos()" class="text-xs text-slate-400 hover:text-rose-400 underline">기본 샘플 사진 복원</button>
+                    </div>
+                    <div id="photo-preview-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-48 overflow-y-auto p-1">
+                        <!-- 썸네일 렌더링 -->
+                    </div>
+                </div>
+            </div>
 
-    <h2>액자 및 화면 설정</h2>
-
-    <label>
-        태블릿 사진 (여러 장 선택 가능)
-        <input
-            id="files"
-            type="file"
-            accept="image/*"
-            multiple
-        >
-    </label>
-
-    <label>
-        웹 이미지 주소 (한 줄에 하나씩)
-
-        <textarea
-            id="urls"
-            rows="3"
-            placeholder="https://example.com/photo.jpg"
-        ></textarea>
-    </label>
-
-    <label>
-        사진 전환 간격 (초)
-
-        <input
-            id="interval"
-            type="number"
-            min="5"
-            max="3600"
-        >
-    </label>
-
-    <label>
-        자동 액자 복귀 (초, 0은 사용 안 함)
-
-        <input
-            id="idle"
-            type="number"
-            min="0"
-            max="86400"
-        >
-    </label>
-
-    <label>
-        사진 표시 방식
-
-        <select id="fit">
-            <option value="contain">
-                전체 사진 보기
-            </option>
-
-            <option value="cover">
-                화면 채우기
-            </option>
-        </select>
-    </label>
-
-    <button id="clearPhotos">
-        저장된 로컬 사진 삭제
-    </button>
-
-    <small id="photoCount"></small>
-
-    <h2 style="margin-top:20px">
-        요일별 집안일
-    </h2>
-
-    <div id="chores"></div>
-
-    <div class="line">
-        <button id="saveConfig" class="primary">
-            저장하고 닫기
-        </button>
-
-        <button id="closeConfig">
-            닫기
-        </button>
+            <div class="px-5 py-3.5 bg-slate-950 border-t border-slate-800 flex justify-end">
+                <button onclick="closeModal('photo-settings-modal')" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold">완료</button>
+            </div>
+        </div>
     </div>
 
-</dialog>
+    <!-- ===================================================================== -->
+    <!-- 모달 2: 요일별 분리수거/집안일 설정                                    -->
+    <!-- ===================================================================== -->
+    <div id="chore-modal" onclick="if(event.target===this) closeModal('chore-modal')" class="hidden kiosk-modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+                <h3 class="text-base sm:text-lg font-bold text-white">요일별 분리수거 · 집안일 안내 설정</h3>
+                <button onclick="closeModal('chore-modal')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveChores(event)" class="p-5 space-y-2.5 max-h-[75vh] overflow-y-auto">
+                <div id="chore-inputs-container" class="space-y-2.5">
+                    <!-- 월~일 입력폼 JS 생성 -->
+                </div>
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('chore-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">취소</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-<script>
-'use strict';
+    <!-- ===================================================================== -->
+    <!-- 모달 3: 가족 기념일 D-Day 추가                                        -->
+    <!-- ===================================================================== -->
+    <div id="dday-modal" onclick="if(event.target===this) closeModal('dday-modal')" class="hidden kiosk-modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+                <h3 class="text-base sm:text-lg font-bold text-white">새 가족 기념일 추가</h3>
+                <button onclick="closeModal('dday-modal')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="addDdayItem(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">기념일 이름</label>
+                    <input type="text" id="dday-title-input" required placeholder="예: 엄마 생신, 결혼기념일, 가족 제주도 여행" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-rose-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">날짜 선택</label>
+                    <input type="date" id="dday-date-input" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-rose-500">
+                </div>
+                <label class="flex items-center gap-2.5 cursor-pointer bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                    <input type="checkbox" id="dday-repeat-input" class="w-4 h-4 accent-rose-500 rounded">
+                    <div>
+                        <div class="text-sm font-medium text-slate-200">매년 반복 (생일/결혼기념일 등)</div>
+                        <div class="text-xs text-slate-400">체크 시 올해 날짜가 지났으면 내년 기준으로 D-Day를 자동 계산합니다.</div>
+                    </div>
+                </label>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('dday-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">취소</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold">추가하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-/* =====================================
-   1. 기본 설정 및 로컬스토리지
-===================================== */
+    <!-- ===================================================================== -->
+    <!-- 모달 4: 가족 포스트잇 메모 작성/수정                                   -->
+    <!-- ===================================================================== -->
+    <div id="memo-modal" onclick="if(event.target===this) closeModal('memo-modal')" class="hidden kiosk-modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+                <h3 id="memo-modal-title" class="text-base sm:text-lg font-bold text-white">가족 포스트잇 작성</h3>
+                <button onclick="closeModal('memo-modal')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveMemoItem(event)" class="p-5 space-y-4">
+                <input type="hidden" id="memo-edit-id">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">작성자 (선택)</label>
+                    <input type="text" id="memo-author-input" placeholder="예: 엄마, 아빠, 첫째" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">메모 내용</label>
+                    <textarea id="memo-content-input" rows="4" required placeholder="가족들에게 남길 메모를 적어주세요..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">포스트잇 색상</label>
+                    <div class="flex items-center gap-3" id="memo-color-picker">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="memoColor" value="amber" checked class="sr-only peer">
+                            <div class="w-8 h-8 rounded-full bg-amber-300/90 peer-checked:ring-2 peer-checked:ring-white peer-checked:scale-110 transition"></div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="memoColor" value="emerald" class="sr-only peer">
+                            <div class="w-8 h-8 rounded-full bg-emerald-300/90 peer-checked:ring-2 peer-checked:ring-white peer-checked:scale-110 transition"></div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="memoColor" value="sky" class="sr-only peer">
+                            <div class="w-8 h-8 rounded-full bg-sky-300/90 peer-checked:ring-2 peer-checked:ring-white peer-checked:scale-110 transition"></div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="memoColor" value="rose" class="sr-only peer">
+                            <div class="w-8 h-8 rounded-full bg-rose-300/90 peer-checked:ring-2 peer-checked:ring-white peer-checked:scale-110 transition"></div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="memoColor" value="purple" class="sr-only peer">
+                            <div class="w-8 h-8 rounded-full bg-purple-300/90 peer-checked:ring-2 peer-checked:ring-white peer-checked:scale-110 transition"></div>
+                        </label>
+                    </div>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('memo-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">취소</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-const $ = id => document.getElementById(id);
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-3">
+        <div id="toast-message" class="bg-slate-800/95 backdrop-blur-md border border-slate-600 text-white px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium shadow-xl">
+            알림 메시지
+        </div>
+    </div>
 
-const days = [
-    '일', '월', '화', '수', '목', '금', '토'
-];
-
-const defaults = {
-    city: '',
-    place: null,
-    events: [],
-    notes: [],
-    shopping: [],
-    chores: Array(7).fill(''),
-    urls: [],
-    interval: 20,
-    idle: 120,
-    fit: 'contain',
-    photos: []
-};
-
-let s;
-
-try {
-    s = {
-        ...defaults,
-        ...JSON.parse(
-            localStorage.getItem('familyHomeV1') || '{}'
-        )
-    };
-} catch {
-    s = { ...defaults };
-}
-
-function save() {
-    try {
-        localStorage.setItem(
-            'familyHomeV1',
-            JSON.stringify(s)
-        );
-
-        $('status').textContent = '자동 저장됨';
-
-        return true;
-
-    } catch {
-        $('status').textContent =
-            '저장 실패: 저장공간 확인';
-
-        return false;
-    }
-}
-
-function el(tag, text) {
-    const node = document.createElement(tag);
-
-    if (text !== undefined) {
-        node.textContent = text;
-    }
-
-    return node;
-}
-
-function bindForm(id, fn) {
-    $(id).onsubmit = e => {
-        e.preventDefault();
-        fn();
-    };
-}
-
-/* =====================================
-   2. 목록 공통 생성 함수
-===================================== */
-
-function row(list, text, remove, checked, change) {
-    const li = el('li');
-
-    if (change) {
-        const checkbox = el('input');
-
-        checkbox.type = 'checkbox';
-        checkbox.checked = checked;
-
-        checkbox.onchange = () => {
-            change(checkbox.checked);
+    <!-- ===================================================================== -->
+    <!-- 자바스크립트 로직                                                       -->
+    <!-- ===================================================================== -->
+    <script>
+        // ---------------------------------------------------------------------
+        // 1. 초기 상태 및 로컬스토리지 키 정의
+        // ---------------------------------------------------------------------
+        const STORAGE_KEYS = {
+            WEATHER_LOC: 'family_dash_weather_loc_v1',
+            PHOTO_URLS: 'family_dash_photo_urls_v1',
+            FRAME_SETTINGS: 'family_dash_frame_settings_v1',
+            CHORES: 'family_dash_chores_v1',
+            DDAYS: 'family_dash_ddays_v1',
+            MEMOS: 'family_dash_memos_v1',
+            SHOPPING: 'family_dash_shopping_v1'
         };
 
-        li.append(checkbox);
-    }
+        // 기본 고화질 감성 풍경 이미지 (Unsplash 무료 고화질 소스)
+        const DEFAULT_PHOTO_URLS = [
+            'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=85',
+            'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1920&q=85',
+            'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1920&q=85',
+            'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1920&q=85'
+        ];
 
-    const span = el('span', text);
+        // 기본 요일별 집안일/분리수거 안내 (0:일 ~ 6:토)
+        const DEFAULT_CHORES = {
+            0: '일요일: 주간 냉장고 정리 및 다음 주 일정 확인',
+            1: '월요일: 음식물 쓰레기 비우기 & 침구류 환기',
+            2: '화요일: 재활용 분리수거 날 (플라스틱 · 비닐 · 캔)',
+            3: '수요일: 일반 종량제 쓰레기 배출 & 욕실 물청소',
+            4: '목요일: 종이박스 · 유리병 분리수거 & 화분 물주기',
+            5: '금요일: 거실 바닥 물걸레 청소 & 세탁기 돌리기',
+            6: '토요일: 가족 대청소 및 주말 장보기 날'
+        };
 
-    if (checked) {
-        span.className = 'done';
-    }
+        // 기본 기념일 샘플
+        const DEFAULT_DDAYS = [
+            { id: 'd1', title: '우리 가족 결혼기념일 ❤️', date: '2020-05-16', repeat: true },
+            { id: 'd2', title: '새해 첫날 🌅', date: '2027-01-01', repeat: true }
+        ];
 
-    li.append(span);
+        // 기본 메모 샘플
+        const DEFAULT_MEMOS = [
+            { id: 'm1', author: '엄마', content: '냉장고 둘째 칸에 수박 잘라두었어요! 시원하게 드세요 🍉', color: 'amber', updatedAt: '오늘' },
+            { id: 'm2', author: '아빠', content: '화요일 저녁 8시 전까지 재활용 분리수거 같이 내놓기!', color: 'emerald', updatedAt: '어제' }
+        ];
 
-    const button = el('button', '삭제');
+        // 기본 장보기 샘플
+        const DEFAULT_SHOPPING = [
+            { id: 's1', text: '서울우유 1L 2팩', done: false },
+            { id: 's2', text: '무항생제 계란 30구', done: false },
+            { id: 's3', text: '두부 1모 & 콩나물', done: true }
+        ];
 
-    button.onclick = remove;
-
-    li.append(button);
-    list.append(li);
-
-    return span;
-}
-
-/* =====================================
-   3. 가족 기념일 D-Day 및 집안일
-===================================== */
-
-function dayNumber(y, m, d) {
-    return Date.UTC(y, m - 1, d) / 86400000;
-}
-
-function render() {
-    const now = new Date();
-
-    const today = dayNumber(
-        now.getFullYear(),
-        now.getMonth() + 1,
-        now.getDate()
-    );
-
-    $('events').replaceChildren();
-
-    s.events.forEach((event, i) => {
-
-        let [y, m, d] = event.date
-            .split('-')
-            .map(Number);
-
-        if (event.annual) {
-            y = now.getFullYear();
-        }
-
-        let n = dayNumber(y, m, d) - today;
-
-        if (event.annual && n < 0) {
-            n = dayNumber(y + 1, m, d) - today;
-        }
-
-        const dday =
-            n === 0 ? 'D-Day' :
-            n > 0 ? 'D-' + n :
-            'D+' + (-n);
-
-        row(
-            $('events'),
-            event.name + ' · ' + dday,
-            () => {
-                s.events.splice(i, 1);
-                save();
-                render();
-            }
-        );
-    });
-
-    $('todayChore').textContent =
-        days[now.getDay()] + '요일 · ' +
-        (
-            s.chores[now.getDay()] ||
-            '등록된 집안일 없음'
-        );
-
-    $('notes').replaceChildren();
-
-    s.notes.forEach((note, i) => {
-
-        row(
-            $('notes'),
-            note,
-            () => {
-                s.notes.splice(i, 1);
-                save();
-                render();
-            }
-        ).classList.add('note');
-    });
-
-    $('shopping').replaceChildren();
-
-    s.shopping.forEach((item, i) => {
-
-        row(
-            $('shopping'),
-            item.text,
-
-            () => {
-                s.shopping.splice(i, 1);
-                save();
-                render();
+        // 앱 전역 상태
+        let state = {
+            mode: 'frame', // 'frame' | 'dashboard'
+            weatherLoc: JSON.parse(localStorage.getItem(STORAGE_KEYS.WEATHER_LOC)) || {
+                name: '대전 유성구',
+                lat: 36.3622,
+                lon: 127.3561
             },
-
-            item.done,
-
-            checked => {
-                item.done = checked;
-                save();
-                render();
-            }
-        );
-    });
-}
-
-bindForm('eventForm', () => {
-
-    const name = $('eventName').value.trim();
-
-    if (!name) return;
-
-    s.events.push({
-        name,
-        date: $('eventDate').value,
-        annual: $('annual').checked
-    });
-
-    $('eventName').value = '';
-
-    save();
-    render();
-});
-
-/* =====================================
-   4. 가족 메모 및 장보기
-===================================== */
-
-bindForm('noteForm', () => {
-
-    const text = $('noteText').value.trim();
-
-    if (text) {
-        s.notes.push(text);
-    }
-
-    $('noteText').value = '';
-
-    save();
-    render();
-});
-
-bindForm('shopForm', () => {
-
-    const text = $('shopText').value.trim();
-
-    if (text) {
-        s.shopping.push({
-            text,
-            done: false
-        });
-    }
-
-    $('shopText').value = '';
-
-    save();
-    render();
-});
-
-$('clearDone').onclick = () => {
-
-    s.shopping = s.shopping.filter(
-        item => !item.done
-    );
-
-    save();
-    render();
-};
-
-/* =====================================
-   5. 실시간 시계 및 날짜
-===================================== */
-
-let lastDay = '';
-
-function clock() {
-
-    const now = new Date();
-
-    const time = now.toLocaleTimeString(
-        'ko-KR',
-        {
-            hour12: false,
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-        }
-    );
-
-    const date = now.toLocaleDateString(
-        'ko-KR',
-        {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            weekday: 'long'
-        }
-    );
-
-    $('clock').textContent = time;
-    $('frameClock').textContent = time;
-
-    $('date').textContent = date;
-    $('frameDate').textContent = date;
-
-    // 자정이 지나면 기념일과 집안일 갱신
-
-    if (lastDay !== date) {
-        lastDay = date;
-        render();
-    }
-}
-
-clock();
-
-setInterval(clock, 250);
-
-/* =====================================
-   6. 생활 타이머 및 알림음
-===================================== */
-
-let end = 0;
-let remaining = 0;
-let ctx;
-let alarmLoop;
-
-function unlock() {
-    try {
-        ctx = ctx || new (
-            window.AudioContext ||
-            window.webkitAudioContext
-        )();
-
-        ctx.resume();
-
-    } catch {}
-}
-
-// 외부 음원 없이 브라우저에서 알림음 생성
-
-function beep() {
-
-    if (!ctx) return;
-
-    [660, 880, 660].forEach((frequency, i) => {
-
-        const oscillator = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        const t = ctx.currentTime + i * .25;
-
-        oscillator.frequency.value = frequency;
-
-        gain.gain.setValueAtTime(.12, t);
-
-        gain.gain.exponentialRampToValueAtTime(
-            .001,
-            t + .22
-        );
-
-        oscillator.connect(gain);
-        gain.connect(ctx.destination);
-
-        oscillator.start(t);
-        oscillator.stop(t + .23);
-    });
-}
-
-function stopAlarm() {
-
-    clearInterval(alarmLoop);
-
-    $('alarm').hidden = true;
-}
-
-function start(seconds) {
-
-    if (!Number.isFinite(seconds) || seconds <= 0) {
-        return;
-    }
-
-    unlock();
-    stopAlarm();
-
-    remaining = seconds;
-    end = Date.now() + seconds * 1000;
-
-    tick();
-}
-
-function tick() {
-
-    if (end) {
-
-        remaining = Math.max(
-            0,
-            Math.ceil((end - Date.now()) / 1000)
-        );
-
-        if (!remaining) {
-
-            end = 0;
-
-            $('alarm').hidden = false;
-
-            beep();
-
-            alarmLoop = setInterval(beep, 1800);
-        }
-    }
-
-    const minutes = String(
-        Math.floor(remaining / 60)
-    ).padStart(2, '0');
-
-    const seconds = String(
-        remaining % 60
-    ).padStart(2, '0');
-
-    $('timer').textContent =
-        minutes + ':' + seconds;
-
-    $('pause').textContent =
-        end ? '일시정지' : '계속';
-}
-
-setInterval(tick, 200);
-
-document.querySelectorAll('[data-min]')
-    .forEach(button => {
-
-        button.onclick = () => {
-            start(+button.dataset.min * 60);
+            webPhotoUrls: JSON.parse(localStorage.getItem(STORAGE_KEYS.PHOTO_URLS)) || [...DEFAULT_PHOTO_URLS],
+            localPhotoUrls: [], // 세션 내 태블릿 파일 선택 URL (ObjectURL)
+            frameSettings: JSON.parse(localStorage.getItem(STORAGE_KEYS.FRAME_SETTINGS)) || {
+                slideInterval: 10000,
+                idleTimeout: 180000
+            },
+            chores: JSON.parse(localStorage.getItem(STORAGE_KEYS.CHORES)) || { ...DEFAULT_CHORES },
+            ddays: JSON.parse(localStorage.getItem(STORAGE_KEYS.DDAYS)) || [...DEFAULT_DDAYS],
+            memos: JSON.parse(localStorage.getItem(STORAGE_KEYS.MEMOS)) || [...DEFAULT_MEMOS],
+            shopping: JSON.parse(localStorage.getItem(STORAGE_KEYS.SHOPPING)) || [...DEFAULT_SHOPPING]
         };
-    });
 
-bindForm('timerForm', () => {
+        // ---------------------------------------------------------------------
+        // 2. 유틸리티 함수 (토스트 알림, 모달 제어, 전체화면)
+        // ---------------------------------------------------------------------
+        let toastTimeout = null;
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const messageEl = document.getElementById('toast-message');
+            messageEl.textContent = msg;
+            container.classList.remove('opacity-0', 'translate-y-3');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                container.classList.add('opacity-0', 'translate-y-3');
+            }, 2600);
+        }
 
-    const minutes = Number($('minutes').value);
-    const seconds = Number($('seconds').value);
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+            resetIdleTimer();
+        }
 
-    start(minutes * 60 + seconds);
-});
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+            resetIdleTimer();
+        }
 
-$('pause').onclick = () => {
-
-    unlock();
-
-    if (end) {
-
-        remaining = Math.max(
-            0,
-            Math.ceil((end - Date.now()) / 1000)
-        );
-
-        end = 0;
-
-    } else if (remaining) {
-
-        end = Date.now() + remaining * 1000;
-    }
-
-    tick();
-};
-
-$('reset').onclick = () => {
-
-    end = 0;
-    remaining = 0;
-
-    stopAlarm();
-    tick();
-};
-
-$('stopAlarm').onclick = stopAlarm;
-
-$('testSound').onclick = () => {
-    unlock();
-    beep();
-};
-
-/* =====================================
-   7. 무료 날씨 및 미세먼지 API
-   Open-Meteo / API 키 불필요
-===================================== */
-
-async function json(url) {
-
-    const response = await fetch(url);
-
-    if (!response.ok) {
-        throw new Error('API 조회 실패');
-    }
-
-    return response.json();
-}
-
-let request = 0;
-
-function grade(value, limits) {
-
-    if (value == null) return '정보 없음';
-
-    if (value <= limits[0]) return '좋음';
-    if (value <= limits[1]) return '보통';
-    if (value <= limits[2]) return '나쁨';
-
-    return '매우 나쁨';
-}
-
-function desc(code) {
-
-    if (code === 0) return '☀ 맑음';
-    if (code <= 3) return '☁ 구름';
-    if (code <= 48) return '🌫 안개';
-    if (code <= 67) return '🌧 비';
-    if (code <= 77) return '❄ 눈';
-    if (code <= 82) return '🌦 소나기';
-    if (code <= 86) return '🌨 눈 소나기';
-
-    return '⛈ 뇌우';
-}
-
-async function weather(search = false) {
-
-    const token = ++request;
-
-    try {
-
-        let place = s.place;
-
-        // 지역명으로 위도와 경도 검색
-
-        if (search) {
-
-            const query = $('city').value.trim();
-
-            $('weather').textContent =
-                '지역 검색 중…';
-
-            const data = await json(
-                'https://geocoding-api.open-meteo.com/v1/search' +
-                '?count=10&language=ko&name=' +
-                encodeURIComponent(query)
-            );
-
-            place =
-                data.results?.find(
-                    item => item.country_code === 'KR'
-                ) ||
-                data.results?.[0];
-
-            if (!place) {
-                throw new Error(
-                    '지역을 찾지 못했습니다. 영문 도시명도 시도해 주세요.'
-                );
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {
+                    showToast('브라우저 정책상 전체화면 전환이 제한되었습니다.');
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
             }
-
-            if (token !== request) return;
-
-            s.city = query;
-            s.place = place;
-
-            save();
         }
 
-        if (!place) return;
+        // ---------------------------------------------------------------------
+        // 3. 화면 모드 전환 (디지털 액자 <-> 4분할 대시보드) & 미조작 자동 복귀
+        // ---------------------------------------------------------------------
+        let idleTimer = null;
 
-        const coords =
-            'latitude=' + place.latitude +
-            '&longitude=' + place.longitude +
-            '&timezone=auto';
-
-        // 날씨 및 대기질 동시 조회
-
-        const [weatherResult, airResult] =
-            await Promise.allSettled([
-
-                json(
-                    'https://api.open-meteo.com/v1/forecast?' +
-                    coords +
-                    '&current=temperature_2m,' +
-                    'apparent_temperature,' +
-                    'weather_code,' +
-                    'relative_humidity_2m'
-                ),
-
-                json(
-                    'https://air-quality-api.open-meteo.com/v1/air-quality?' +
-                    coords +
-                    '&current=pm10,pm2_5'
-                )
-            ]);
-
-        if (token !== request) return;
-
-        const current = weatherResult.value?.current;
-        const air = airResult.value?.current;
-
-        $('weather').textContent =
-            place.name + ' · ' +
-            (
-                current
-                ? desc(current.weather_code) +
-                  ' ' + current.temperature_2m + '°C' +
-                  ' · 체감 ' +
-                  current.apparent_temperature + '°C' +
-                  ' · 습도 ' +
-                  current.relative_humidity_2m + '%'
-
-                : '날씨 조회 실패'
-            );
-
-        $('dust').textContent = air
-
-            ? '미세먼지 ' +
-              (air.pm10 ?? '—') +
-              ' µg/m³ (' +
-              grade(air.pm10, [30, 80, 150]) +
-              ') · 초미세먼지 ' +
-              (air.pm2_5 ?? '—') +
-              ' µg/m³ (' +
-              grade(air.pm2_5, [15, 35, 75]) +
-              ')'
-
-            : '대기질 조회 실패';
-
-        $('weatherTime').textContent =
-            '조회 ' +
-            new Date().toLocaleTimeString('ko-KR');
-
-    } catch (error) {
-
-        if (token === request) {
-
-            $('weather').textContent =
-                error.message === 'Failed to fetch'
-
-                ? '인터넷 연결을 확인하세요.'
-                : error.message;
-
-            $('dust').textContent = '';
-            $('weatherTime').textContent = '';
+        function switchToDashboard(e) {
+            if (e) e.stopPropagation();
+            state.mode = 'dashboard';
+            document.getElementById('photo-frame-view').classList.add('hidden');
+            document.getElementById('dashboard-view').classList.remove('hidden');
+            resetIdleTimer();
         }
-    }
-}
 
-$('city').value = s.city;
+        function switchToFrame() {
+            state.mode = 'frame';
+            document.getElementById('dashboard-view').classList.add('hidden');
+            document.getElementById('photo-frame-view').classList.remove('hidden');
+            clearTimeout(idleTimer);
+        }
 
-bindForm('cityForm', () => weather(true));
+        function resetIdleTimer() {
+            clearTimeout(idleTimer);
+            const badge = document.getElementById('auto-return-badge');
+            const textEl = document.getElementById('idle-timer-text');
 
-weather();
+            if (state.frameSettings.idleTimeout > 0) {
+                badge.classList.remove('hidden');
+                const mins = Math.round(state.frameSettings.idleTimeout / 60000);
+                textEl.textContent = `${mins}분 미조작 시 액자 복귀`;
 
-// 10분마다 날씨 자동 갱신
+                if (state.mode === 'dashboard') {
+                    idleTimer = setTimeout(() => {
+                        // 모달이 열려있지 않고 타이머 알림이 울리지 않을 때만 복귀
+                        const anyModalOpen = !document.getElementById('photo-settings-modal').classList.contains('hidden') ||
+                                             !document.getElementById('chore-modal').classList.contains('hidden') ||
+                                             !document.getElementById('dday-modal').classList.contains('hidden') ||
+                                             !document.getElementById('memo-modal').classList.contains('hidden');
+                        if (!anyModalOpen && !timerState.isAlarmRinging) {
+                            switchToFrame();
+                        } else {
+                            resetIdleTimer();
+                        }
+                    }, state.frameSettings.idleTimeout);
+                }
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
 
-setInterval(() => weather(), 600000);
-
-/* =====================================
-   8. 디지털 액자 및 슬라이드쇼
-===================================== */
-
-let idx = 0;
-let lastSlide = 0;
-let lastTouch = Date.now();
-
-function slide() {
-
-    const photos = [
-        ...s.photos,
-        ...s.urls
-    ];
-
-    const image = $('frameImage');
-
-    lastSlide = Date.now();
-
-    if (!photos.length) {
-
-        image.hidden = true;
-
-        return;
-    }
-
-    image.style.objectFit = s.fit;
-
-    image.src = photos[idx++ % photos.length];
-
-    image.hidden = false;
-}
-
-$('frameImage').onerror = () => {
-
-    $('frameImage').hidden = true;
-};
-
-function showFrame() {
-
-    $('frame').hidden = false;
-
-    slide();
-}
-
-function showDash() {
-
-    $('frame').hidden = true;
-
-    lastTouch = Date.now();
-}
-
-// 액자 화면을 한 번 터치하면 대시보드 표시
-
-$('frame').onclick = showDash;
-
-$('frame').onkeydown = e => {
-
-    if (e.key === 'Enter' || e.key === ' ') {
-        showDash();
-    }
-};
-
-$('photoMode').onclick = showFrame;
-
-// 사용자 조작 시간 기록
-
-['pointerdown', 'keydown', 'input']
-    .forEach(event => {
-
-        document.addEventListener(event, () => {
-            lastTouch = Date.now();
+        // 대시보드 내 터치/클릭/키입력 감지 시 자동 복귀 타이머 리셋
+        ['touchstart', 'click', 'keydown'].forEach(evt => {
+            document.addEventListener(evt, () => {
+                if (state.mode === 'dashboard') {
+                    resetIdleTimer();
+                }
+            }, { passive: true });
         });
-    });
 
-// 사진 자동 전환 및 액자 모드 자동 복귀
+        // ---------------------------------------------------------------------
+        // 4. 디지털 액자 슬라이드쇼 로직
+        // ---------------------------------------------------------------------
+        let currentSlideIdx = 0;
+        let activeImgSlot = 1;
+        let slideIntervalId = null;
 
-setInterval(() => {
-
-    if (!$('frame').hidden) {
-
-        if (
-            Date.now() - lastSlide >=
-            s.interval * 1000
-        ) {
-            slide();
+        function getAllPhotos() {
+            const combined = [...state.localPhotoUrls, ...state.webPhotoUrls];
+            return combined.length > 0 ? combined : DEFAULT_PHOTO_URLS;
         }
 
-    } else if (
-        s.idle &&
-        !$('config').open &&
-        $('alarm').hidden &&
-        Date.now() - lastTouch > s.idle * 1000
-    ) {
+        function initSlideshow() {
+            const photos = getAllPhotos();
+            currentSlideIdx = 0;
+            activeImgSlot = 1;
+            const img1 = document.getElementById('slide-img-1');
+            const img2 = document.getElementById('slide-img-2');
+            img1.src = photos[0];
+            img1.classList.add('active');
+            img2.classList.remove('active');
 
-        showFrame();
-    }
-
-}, 1000);
-
-/* =====================================
-   9. 전체화면 및 화면 절전 방지
-===================================== */
-
-let wake;
-
-async function keepAwake() {
-
-    try {
-
-        if (!wake || wake.released) {
-            wake = await navigator.wakeLock?.request(
-                'screen'
-            );
+            restartSlideInterval();
         }
 
-    } catch {}
-}
+        function restartSlideInterval() {
+            clearInterval(slideIntervalId);
+            slideIntervalId = setInterval(nextSlide, state.frameSettings.slideInterval);
+        }
 
-$('full').onclick = async () => {
+        function nextSlide() {
+            const photos = getAllPhotos();
+            if (photos.length <= 1) return;
 
-    try {
+            currentSlideIdx = (currentSlideIdx + 1) % photos.length;
+            const nextSrc = photos[currentSlideIdx];
 
-        if (document.fullscreenElement) {
+            const img1 = document.getElementById('slide-img-1');
+            const img2 = document.getElementById('slide-img-2');
 
-            await document.exitFullscreen();
+            if (activeImgSlot === 1) {
+                img2.src = nextSrc;
+                img2.onload = () => {
+                    img2.classList.add('active');
+                    img1.classList.remove('active');
+                    activeImgSlot = 2;
+                };
+            } else {
+                img1.src = nextSrc;
+                img1.onload = () => {
+                    img1.classList.add('active');
+                    img2.classList.remove('active');
+                    activeImgSlot = 1;
+                };
+            }
+        }
 
-            if (wake && !wake.released) {
-                await wake.release();
+        // 사진 설정 모달 제어
+        function openPhotoSettingsModal() {
+            document.getElementById('slide-interval-select').value = String(state.frameSettings.slideInterval);
+            document.getElementById('idle-timeout-select').value = String(state.frameSettings.idleTimeout);
+            renderPhotoPreviewGrid();
+            openModal('photo-settings-modal');
+        }
+
+        function handleLocalPhotos(event) {
+            const files = Array.from(event.target.files);
+            if (!files.length) return;
+
+            files.forEach(file => {
+                if (file.type.startsWith('image/')) {
+                    const objUrl = URL.createObjectURL(file);
+                    state.localPhotoUrls.push(objUrl);
+                }
+            });
+
+            renderPhotoPreviewGrid();
+            initSlideshow();
+            showToast(`태블릿 사진 ${files.length}장이 액자에 추가되었습니다.`);
+            event.target.value = '';
+        }
+
+        function addPhotoUrl(event) {
+            event.preventDefault();
+            const input = document.getElementById('photo-url-input');
+            const url = input.value.trim();
+            if (!url) return;
+
+            state.webPhotoUrls.unshift(url);
+            localStorage.setItem(STORAGE_KEYS.PHOTO_URLS, JSON.stringify(state.webPhotoUrls));
+            input.value = '';
+            renderPhotoPreviewGrid();
+            initSlideshow();
+            showToast('웹 이미지 주소가 저장되었습니다.');
+        }
+
+        function removePhoto(type, index) {
+            if (type === 'local') {
+                URL.revokeObjectURL(state.localPhotoUrls[index]);
+                state.localPhotoUrls.splice(index, 1);
+            } else {
+                state.webPhotoUrls.splice(index, 1);
+                localStorage.setItem(STORAGE_KEYS.PHOTO_URLS, JSON.stringify(state.webPhotoUrls));
+            }
+            renderPhotoPreviewGrid();
+            initSlideshow();
+            showToast('사진이 목록에서 삭제되었습니다.');
+        }
+
+        function resetDefaultPhotos() {
+            state.webPhotoUrls = [...DEFAULT_PHOTO_URLS];
+            localStorage.setItem(STORAGE_KEYS.PHOTO_URLS, JSON.stringify(state.webPhotoUrls));
+            renderPhotoPreviewGrid();
+            initSlideshow();
+            showToast('기본 샘플 풍경 사진이 복원되었습니다.');
+        }
+
+        function updateFrameSettings() {
+            state.frameSettings.slideInterval = Number(document.getElementById('slide-interval-select').value);
+            state.frameSettings.idleTimeout = Number(document.getElementById('idle-timeout-select').value);
+            localStorage.setItem(STORAGE_KEYS.FRAME_SETTINGS, JSON.stringify(state.frameSettings));
+            restartSlideInterval();
+            resetIdleTimer();
+            showToast('액자 설정이 저장되었습니다.');
+        }
+
+        function renderPhotoPreviewGrid() {
+            const grid = document.getElementById('photo-preview-grid');
+            const localStatus = document.getElementById('local-photo-status');
+            const totalCount = document.getElementById('total-photo-count');
+
+            localStatus.textContent = `현재 불러온 태블릿 로컬 사진: ${state.localPhotoUrls.length}장 (새로고침 시 재선택 필요)`;
+            totalCount.textContent = state.localPhotoUrls.length + state.webPhotoUrls.length;
+
+            let html = '';
+            state.localPhotoUrls.forEach((url, idx) => {
+                html += `
+                    <div class="relative group aspect-video rounded-lg overflow-hidden bg-slate-800 border border-sky-500/40">
+                        <img src="${url}" class="w-full h-full object-cover" alt="로컬 사진">
+                        <span class="absolute top-1 left-1 text-[10px] bg-sky-600/90 text-white px-1.5 py-0.5 rounded">기기</span>
+                        <button onclick="removePhoto('local', ${idx})" class="absolute top-1 right-1 p-1 rounded bg-black/70 text-rose-400 hover:bg-rose-600 hover:text-white transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+            });
+
+            state.webPhotoUrls.forEach((url, idx) => {
+                html += `
+                    <div class="relative group aspect-video rounded-lg overflow-hidden bg-slate-800 border border-slate-700">
+                        <img src="${url}" onerror="this.src='https://placehold.co/400x225/1e293b/94a3b8?text=Image+Error'" class="w-full h-full object-cover" alt="웹 사진">
+                        <span class="absolute top-1 left-1 text-[10px] bg-slate-900/80 text-slate-300 px-1.5 py-0.5 rounded">웹</span>
+                        <button onclick="removePhoto('web', ${idx})" class="absolute top-1 right-1 p-1 rounded bg-black/70 text-rose-400 hover:bg-rose-600 hover:text-white transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+            });
+
+            grid.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. 실시간 시계 & 날짜 업데이트 (초 단위)
+        // ---------------------------------------------------------------------
+        const DAYS_KO = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+        let lastCheckedDay = -1;
+
+        function updateClock() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth() + 1;
+            const date = now.getDate();
+            const dayIdx = now.getDay();
+            const dayName = DAYS_KO[dayIdx];
+
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+
+            const fullDateStr = `${year}년 ${month}월 ${date}일 ${dayName}`;
+
+            // 대시보드 시계 업데이트
+            document.getElementById('dash-date').textContent = fullDateStr;
+            document.getElementById('dash-time-hm').textContent = `${hours}:${minutes}`;
+            document.getElementById('dash-time-s').textContent = seconds;
+
+            // 액자 모드 오버레이 시계 업데이트
+            document.getElementById('frame-date').textContent = fullDateStr;
+            document.getElementById('frame-clock').textContent = `${hours}:${minutes}`;
+
+            // 자정이 지나 요일이 바뀌면 분리수거 안내 및 D-Day 자동 갱신
+            if (lastCheckedDay !== dayIdx) {
+                lastCheckedDay = dayIdx;
+                renderTodayChore();
+                renderDdays();
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. 날씨 & 미세먼지 무료 오픈 API 연동 (Open-Meteo API - 키 불필요)
+        // ---------------------------------------------------------------------
+        function getWeatherIconAndText(code) {
+            if (code === 0) return { emoji: '☀️', text: '맑음' };
+            if (code <= 3) return { emoji: '⛅', text: '구름 조금' };
+            if (code <= 48) return { emoji: '🌫️', text: '안개' };
+            if (code <= 67) return { emoji: '🌧️', text: '비' };
+            if (code <= 77) return { emoji: '❄️', text: '눈' };
+            if (code <= 82) return { emoji: '🌦️', text: '소나기' };
+            if (code <= 86) return { emoji: '🌨️', text: '눈보라' };
+            if (code >= 95) return { emoji: '⛈️', text: '뇌우' };
+            return { emoji: '🌤️', text: '흐림' };
+        }
+
+        function getAirQualityGrade(val, type) {
+            if (val === null || val === undefined || isNaN(val)) {
+                return { label: '-', color: 'text-slate-400', badgeBg: 'bg-slate-800 text-slate-300', level: 0 };
+            }
+            if (type === 'pm10') {
+                if (val <= 30) return { label: '좋음', color: 'text-sky-400', badgeBg: 'bg-sky-500/20 text-sky-300', level: 1 };
+                if (val <= 80) return { label: '보통', color: 'text-emerald-400', badgeBg: 'bg-emerald-500/20 text-emerald-300', level: 2 };
+                if (val <= 150) return { label: '나쁨', color: 'text-amber-400', badgeBg: 'bg-amber-500/20 text-amber-300', level: 3 };
+                return { label: '매우나쁨', color: 'text-rose-400', badgeBg: 'bg-rose-500/20 text-rose-300', level: 4 };
+            } else {
+                if (val <= 15) return { label: '좋음', color: 'text-sky-400', badgeBg: 'bg-sky-500/20 text-sky-300', level: 1 };
+                if (val <= 35) return { label: '보통', color: 'text-emerald-400', badgeBg: 'bg-emerald-500/20 text-emerald-300', level: 2 };
+                if (val <= 75) return { label: '나쁨', color: 'text-amber-400', badgeBg: 'bg-amber-500/20 text-amber-300', level: 3 };
+                return { label: '매우나쁨', color: 'text-rose-400', badgeBg: 'bg-rose-500/20 text-rose-300', level: 4 };
+            }
+        }
+
+        async function fetchWeatherAndAirQuality() {
+            const { name, lat, lon } = state.weatherLoc;
+            const spinner = document.getElementById('weather-loading');
+            spinner.classList.remove('hidden');
+
+            document.getElementById('weather-city-name').textContent = name;
+            document.getElementById('frame-weather-loc').textContent = name;
+
+            try {
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`;
+                const airUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm10,pm2_5&timezone=auto`;
+
+                const [weatherRes, airRes] = await Promise.all([
+                    fetch(weatherUrl),
+                    fetch(airUrl)
+                ]);
+
+                if (weatherRes.ok) {
+                    const wData = await weatherRes.json();
+                    const cur = wData.current;
+                    const temp = Math.round(cur.temperature_2m);
+                    const humidity = Math.round(cur.relative_humidity_2m);
+                    const wind = cur.wind_speed_10m;
+                    const info = getWeatherIconAndText(cur.weather_code);
+
+                    document.getElementById('weather-temp').textContent = `${temp}°C`;
+                    document.getElementById('weather-desc').textContent = info.text;
+                    document.getElementById('weather-emoji').textContent = info.emoji;
+                    document.getElementById('weather-minmax').textContent = `습도 ${humidity}% · 풍속 ${wind}m/s`;
+
+                    document.getElementById('frame-weather-temp').textContent = `${temp}°`;
+                    document.getElementById('frame-weather-icon').textContent = info.emoji;
+                }
+
+                if (airRes.ok) {
+                    const aData = await airRes.json();
+                    const pm10 = aData.current?.pm10 !== null ? Math.round(aData.current.pm10) : null;
+                    const pm25 = aData.current?.pm2_5 !== null ? Math.round(aData.current.pm2_5) : null;
+
+                    const g10 = getAirQualityGrade(pm10, 'pm10');
+                    const g25 = getAirQualityGrade(pm25, 'pm25');
+
+                    document.getElementById('pm10-val').textContent = pm10 !== null ? `${pm10}` : '--';
+                    document.getElementById('pm10-grade').textContent = g10.label;
+                    document.getElementById('pm10-grade').className = `text-[10px] sm:text-[11px] font-semibold ${g10.color} shrink-0`;
+
+                    document.getElementById('pm25-val').textContent = pm25 !== null ? `${pm25}` : '--';
+                    document.getElementById('pm25-grade').textContent = g25.label;
+                    document.getElementById('pm25-grade').className = `text-[10px] sm:text-[11px] font-semibold ${g25.color} shrink-0`;
+
+                    const worst = g25.level >= g10.level ? g25 : g10;
+                    const badge = document.getElementById('air-overall-badge');
+                    badge.textContent = worst.label;
+                    badge.className = `text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full ${worst.badgeBg} shrink-0`;
+
+                    const frameDust = document.getElementById('frame-weather-dust');
+                    frameDust.textContent = `미세먼지 ${g10.label} (${pm10 ?? '-'}) · 초미세 ${g25.label}`;
+                    frameDust.className = `text-xs mt-0.5 ${worst.color}`;
+                }
+            } catch (err) {
+                console.error('날씨/미세먼지 조회 실패:', err);
+                document.getElementById('weather-desc').textContent = '연결 확인 필요';
+            } finally {
+                spinner.classList.add('hidden');
+            }
+        }
+
+        // 한국 주요 시·군·구 내장 좌표 (API 지연이나 한/영 표기 차이 없이 즉시 검색 지원)
+        const KR_PRESET_CITIES = {
+            '서울': { name: '서울특별시', lat: 37.5665, lon: 126.9780 },
+            '강남': { name: '서울 강남구', lat: 37.5172, lon: 127.0473 },
+            '송파': { name: '서울 송파구', lat: 37.5145, lon: 127.1066 },
+            '마포': { name: '서울 마포구', lat: 37.5663, lon: 126.9019 },
+            '부산': { name: '부산광역시', lat: 35.1796, lon: 129.0756 },
+            '해운대': { name: '부산 해운대구', lat: 35.1631, lon: 129.1636 },
+            '대구': { name: '대구광역시', lat: 35.8714, lon: 128.6014 },
+            '인천': { name: '인천광역시', lat: 37.4563, lon: 126.7052 },
+            '송도': { name: '인천 송도', lat: 37.3827, lon: 126.6563 },
+            '광주': { name: '광주광역시', lat: 35.1595, lon: 126.8526 },
+            '대전': { name: '대전광역시', lat: 36.3504, lon: 127.3845 },
+            '유성': { name: '대전 유성구', lat: 36.3622, lon: 127.3561 },
+            '울산': { name: '울산광역시', lat: 35.5384, lon: 129.3114 },
+            '세종': { name: '세종특별자치시', lat: 36.4800, lon: 127.2890 },
+            '수원': { name: '경기도 수원시', lat: 37.2636, lon: 127.0286 },
+            '성남': { name: '경기도 성남시', lat: 37.4200, lon: 127.1267 },
+            '분당': { name: '성남시 분당구', lat: 37.3827, lon: 127.1189 },
+            '판교': { name: '성남시 판교', lat: 37.3948, lon: 127.1112 },
+            '용인': { name: '경기도 용인시', lat: 37.2411, lon: 127.1776 },
+            '고양': { name: '경기도 고양시', lat: 37.6584, lon: 126.8320 },
+            '일산': { name: '고양시 일산', lat: 37.6580, lon: 126.7749 },
+            '화성': { name: '경기도 화성시', lat: 37.1995, lon: 126.8312 },
+            '동탄': { name: '화성시 동탄', lat: 37.2008, lon: 127.0757 },
+            '부천': { name: '경기도 부천시', lat: 37.5034, lon: 126.7660 },
+            '안양': { name: '경기도 안양시', lat: 37.3943, lon: 126.9568 },
+            '평택': { name: '경기도 평택시', lat: 36.9921, lon: 127.1129 },
+            '남양주': { name: '경기도 남양주시', lat: 37.6360, lon: 127.2165 },
+            '김포': { name: '경기도 김포시', lat: 37.6152, lon: 126.7156 },
+            '파주': { name: '경기도 파주시', lat: 37.7599, lon: 126.7802 },
+            '춘천': { name: '강원도 춘천시', lat: 37.8813, lon: 127.7298 },
+            '원주': { name: '강원도 원주시', lat: 37.3422, lon: 127.9202 },
+            '강릉': { name: '강원도 강릉시', lat: 37.7519, lon: 128.8761 },
+            '속초': { name: '강원도 속초시', lat: 38.2070, lon: 128.5918 },
+            '청주': { name: '충청북도 청주시', lat: 36.6424, lon: 127.4890 },
+            '충주': { name: '충청북도 충주시', lat: 36.9910, lon: 127.9259 },
+            '천안': { name: '충청남도 천안시', lat: 36.8151, lon: 127.1139 },
+            '아산': { name: '충청남도 아산시', lat: 36.7898, lon: 127.0018 },
+            '전주': { name: '전북특별자치도 전주시', lat: 35.8242, lon: 127.1480 },
+            '군산': { name: '전북특별자치도 군산시', lat: 35.9677, lon: 126.7366 },
+            '여수': { name: '전라남도 여수시', lat: 34.7604, lon: 127.6622 },
+            '순천': { name: '전라남도 순천시', lat: 34.9506, lon: 127.4872 },
+            '목포': { name: '전라남도 목포시', lat: 34.8118, lon: 126.3922 },
+            '포항': { name: '경상북도 포항시', lat: 36.0190, lon: 129.3435 },
+            '구미': { name: '경상북도 구미시', lat: 36.1195, lon: 128.3446 },
+            '경주': { name: '경상북도 경주시', lat: 35.8562, lon: 129.2247 },
+            '창원': { name: '경상남도 창원시', lat: 35.2280, lon: 128.6811 },
+            '김해': { name: '경상남도 김해시', lat: 35.2285, lon: 128.8894 },
+            '진주': { name: '경상남도 진주시', lat: 35.1800, lon: 128.1076 },
+            '거제': { name: '경상남도 거제시', lat: 34.8806, lon: 128.6211 },
+            '제주': { name: '제주특별자치도 제주시', lat: 33.4996, lon: 126.5312 },
+            '서귀포': { name: '제주특별자치도 서귀포시', lat: 33.2541, lon: 126.5601 }
+        };
+
+        async function handleWeatherSearch(event) {
+            event.preventDefault();
+            const input = document.getElementById('city-input');
+            const rawQuery = input.value.trim();
+            if (!rawQuery) return;
+
+            // 검색창 포커스 해제 (태블릿 가상 키보드 닫기)
+            input.blur();
+
+            const spinner = document.getElementById('weather-loading');
+            spinner.classList.remove('hidden');
+
+            // 1단계: 내장 한국 주요 도시/구/신도시 즉시 매칭 ("서울시", "분당구", "대전" 등 접미사 제거 포함)
+            const normalized = rawQuery.replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구|읍|면|동)$/g, '').trim();
+            const preset = KR_PRESET_CITIES[rawQuery] || KR_PRESET_CITIES[normalized];
+
+            if (preset) {
+                state.weatherLoc = { ...preset };
+                localStorage.setItem(STORAGE_KEYS.WEATHER_LOC, JSON.stringify(state.weatherLoc));
+                input.value = '';
+                await fetchWeatherAndAirQuality();
+                showToast(`날씨 지역이 '${preset.name}'(으)로 설정되었습니다.`);
+                return;
             }
 
-        } else if (
-            document.documentElement.requestFullscreen
-        ) {
+            try {
+                let foundLoc = null;
 
-            await document.documentElement
-                .requestFullscreen();
+                // 2단계: Open-Meteo Geocoding API (언어 제한 없이 검색 후 한국 결과 우선)
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(normalized || rawQuery)}&count=10&format=json`;
+                const res = await fetch(geoUrl);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.results && data.results.length > 0) {
+                        const krMatch = data.results.find(r => r.country_code === 'KR') || data.results[0];
+                        foundLoc = {
+                            name: rawQuery,
+                            lat: krMatch.latitude,
+                            lon: krMatch.longitude
+                        };
+                    }
+                }
 
-            keepAwake();
+                // 3단계: OpenStreetMap Nominatim 백업 지오코딩 (한국 상세 읍/면/동/구 검색 지원)
+                if (!foundLoc) {
+                    const nomUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(rawQuery)}&format=json&limit=3&accept-language=ko`;
+                    const nomRes = await fetch(nomUrl);
+                    if (nomRes.ok) {
+                        const nomData = await nomRes.json();
+                        if (nomData && nomData.length > 0) {
+                            const best = nomData[0];
+                            const shortName = best.display_name.split(',')[0].trim() || rawQuery;
+                            foundLoc = {
+                                name: shortName,
+                                lat: parseFloat(best.lat),
+                                lon: parseFloat(best.lon)
+                            };
+                        }
+                    }
+                }
 
-        } else {
-
-            throw new Error();
+                if (foundLoc) {
+                    state.weatherLoc = foundLoc;
+                    localStorage.setItem(STORAGE_KEYS.WEATHER_LOC, JSON.stringify(state.weatherLoc));
+                    input.value = '';
+                    await fetchWeatherAndAirQuality();
+                    showToast(`날씨 지역이 '${foundLoc.name}'(으)로 설정되었습니다.`);
+                } else {
+                    showToast(`'${rawQuery}' 지역을 찾을 수 없습니다. 시 또는 구 이름으로 입력해 보세요.`);
+                    spinner.classList.add('hidden');
+                }
+            } catch (err) {
+                console.error('지역 검색 오류:', err);
+                showToast('지역 검색 중 네트워크 오류가 발생했습니다.');
+                spinner.classList.add('hidden');
+            }
         }
 
-    } catch {
+        // ---------------------------------------------------------------------
+        // 7. 원터치 주방/생활 타이머 & Web Audio API 알림음
+        // ---------------------------------------------------------------------
+        let timerState = {
+            totalSeconds: 180,
+            remainingSeconds: 180,
+            isRunning: false,
+            intervalId: null,
+            isAlarmRinging: false,
+            alarmIntervalId: null,
+            audioCtx: null
+        };
 
-        $('status').textContent =
-            '이 브라우저는 전체화면을 지원하지 않습니다.';
-    }
-};
+        function updateTimerUI() {
+            const mins = String(Math.floor(timerState.remainingSeconds / 60)).padStart(2, '0');
+            const secs = String(timerState.remainingSeconds % 60).padStart(2, '0');
+            document.getElementById('timer-display').textContent = `${mins}:${secs}`;
 
-document.addEventListener(
-    'visibilitychange',
-    () => {
+            const pct = timerState.totalSeconds > 0
+                ? (timerState.remainingSeconds / timerState.totalSeconds) * 100
+                : 0;
+            document.getElementById('timer-progress-bar').style.width = `${pct}%`;
 
-        if (
-            !document.hidden &&
-            document.fullscreenElement
-        ) {
-            keepAwake();
+            const startBtn = document.getElementById('timer-start-btn');
+            const stopAlarmBtn = document.getElementById('timer-stop-alarm-btn');
+            const card = document.getElementById('timer-card');
+            const statusText = document.getElementById('timer-status-text');
+
+            if (timerState.isAlarmRinging) {
+                startBtn.classList.add('hidden');
+                stopAlarmBtn.classList.remove('hidden');
+                card.classList.add('timer-finished');
+                statusText.textContent = '⏰ 타이머 시간이 종료되었습니다!';
+                statusText.className = 'text-xs font-bold text-rose-400 mt-1';
+            } else {
+                startBtn.classList.remove('hidden');
+                stopAlarmBtn.classList.add('hidden');
+                card.classList.remove('timer-finished');
+                statusText.className = 'text-xs text-slate-400 mt-1';
+
+                if (timerState.isRunning) {
+                    startBtn.innerHTML = `<i data-lucide="pause" class="w-4 h-4 fill-current"></i><span>일시정지</span>`;
+                    startBtn.className = 'flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md transition';
+                    statusText.textContent = '타이머 작동 중...';
+                } else {
+                    startBtn.innerHTML = `<i data-lucide="play" class="w-4 h-4 fill-current"></i><span>시작</span>`;
+                    startBtn.className = 'flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm shadow-md transition';
+                    statusText.textContent = timerState.remainingSeconds === timerState.totalSeconds
+                        ? '버튼을 눌러 타이머를 시작하세요'
+                        : '일시정지됨';
+                }
+                lucide.createIcons();
+            }
         }
-    }
-);
 
-/* =====================================
-   10. 설정창
-===================================== */
+        function setQuickTimer(seconds) {
+            stopTimerAlarm();
+            clearInterval(timerState.intervalId);
+            timerState.totalSeconds = seconds;
+            timerState.remainingSeconds = seconds;
+            timerState.isRunning = true;
+            updateTimerUI();
+            startTimerLoop();
+        }
 
-function openConfig() {
+        function applyCustomTimer() {
+            const m = parseInt(document.getElementById('custom-min').value || '0', 10);
+            const s = parseInt(document.getElementById('custom-sec').value || '0', 10);
+            const total = (m * 60) + s;
+            if (total <= 0) {
+                showToast('1초 이상의 시간을 입력해 주세요.');
+                return;
+            }
+            stopTimerAlarm();
+            clearInterval(timerState.intervalId);
+            timerState.totalSeconds = total;
+            timerState.remainingSeconds = total;
+            timerState.isRunning = false;
+            document.getElementById('custom-min').value = '';
+            document.getElementById('custom-sec').value = '';
+            updateTimerUI();
+        }
 
-    $('urls').value = s.urls.join('\n');
-    $('interval').value = s.interval;
-    $('idle').value = s.idle;
-    $('fit').value = s.fit;
+        function toggleTimer() {
+            if (timerState.remainingSeconds <= 0) {
+                timerState.remainingSeconds = timerState.totalSeconds;
+            }
+            // 사용자 터치 시 AudioContext 미리 활성화 (모바일 브라우저 정책 대응)
+            initAudioContext();
 
-    $('photoCount').textContent =
-        s.photos.length + '장 저장됨';
+            if (timerState.isRunning) {
+                clearInterval(timerState.intervalId);
+                timerState.isRunning = false;
+            } else {
+                timerState.isRunning = true;
+                startTimerLoop();
+            }
+            updateTimerUI();
+        }
 
-    $('chores').replaceChildren();
+        function startTimerLoop() {
+            clearInterval(timerState.intervalId);
+            timerState.intervalId = setInterval(() => {
+                if (timerState.remainingSeconds > 0) {
+                    timerState.remainingSeconds--;
+                    updateTimerUI();
+                }
+                if (timerState.remainingSeconds === 0) {
+                    clearInterval(timerState.intervalId);
+                    timerState.isRunning = false;
+                    triggerTimerAlarm();
+                }
+            }, 1000);
+        }
 
-    days.forEach((day, i) => {
+        function resetTimer() {
+            stopTimerAlarm();
+            clearInterval(timerState.intervalId);
+            timerState.isRunning = false;
+            timerState.remainingSeconds = timerState.totalSeconds;
+            updateTimerUI();
+        }
 
-        const label = el('label', day + '요일 ');
-        const input = el('input');
+        // Web Audio API로 맑은 3화음 차임벨 알림음 생성 (외부 파일 불필요)
+        function initAudioContext() {
+            if (!timerState.audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) timerState.audioCtx = new AudioCtx();
+            }
+            if (timerState.audioCtx && timerState.audioCtx.state === 'suspended') {
+                timerState.audioCtx.resume();
+            }
+        }
 
-        input.value = s.chores[i] || '';
-        input.id = 'ch' + i;
+        function playChimeMelody() {
+            try {
+                initAudioContext();
+                const ctx = timerState.audioCtx;
+                if (!ctx) return;
 
-        label.append(input);
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // 도, 미, 솔, 높은 도
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
 
-        $('chores').append(label);
-    });
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + idx * 0.14 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.14 + 0.45);
 
-    $('config').showModal();
-}
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
 
-$('settings').onclick = openConfig;
-$('editChores').onclick = openConfig;
+                    osc.start(ctx.currentTime + idx * 0.14);
+                    osc.stop(ctx.currentTime + idx * 0.14 + 0.5);
+                });
+            } catch (e) {
+                console.warn('오디오 재생 제한:', e);
+            }
+        }
 
-$('closeConfig').onclick = () => {
+        function triggerTimerAlarm() {
+            timerState.isAlarmRinging = true;
+            updateTimerUI();
+            playChimeMelody();
+            clearInterval(timerState.alarmIntervalId);
+            timerState.alarmIntervalId = setInterval(playChimeMelody, 1800);
+        }
 
-    $('config').close();
-};
+        function stopTimerAlarm() {
+            timerState.isAlarmRinging = false;
+            clearInterval(timerState.alarmIntervalId);
+            if (timerState.remainingSeconds === 0) {
+                timerState.remainingSeconds = timerState.totalSeconds;
+            }
+            updateTimerUI();
+        }
 
-$('saveConfig').onclick = () => {
+        // ---------------------------------------------------------------------
+        // 8. 요일별 분리수거/집안일 자동 안내 & 가족 기념일 D-Day
+        // ---------------------------------------------------------------------
+        function renderTodayChore() {
+            const dayIdx = new Date().getDay();
+            const dayShort = ['일', '월', '화', '수', '목', '금', '토'][dayIdx];
+            document.getElementById('today-chore-day-badge').textContent = `${dayShort}요일 안내`;
+            document.getElementById('today-chore-text').textContent = state.chores[dayIdx] || '오늘 등록된 집안일 안내가 없습니다.';
+        }
 
-    const urls = $('urls').value
-        .split(/\n/)
-        .map(value => value.trim())
-        .filter(Boolean);
+        function openChoreModal() {
+            const container = document.getElementById('chore-inputs-container');
+            const order = [1, 2, 3, 4, 5, 6, 0]; // 월~일 순서 표시
+            const labels = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
 
-    if (
-        urls.some(
-            value => !/^https?:\/\//i.test(value)
-        )
-    ) {
+            container.innerHTML = order.map(dIdx => `
+                <div class="flex items-center gap-2.5">
+                    <span class="w-14 text-xs font-bold ${dIdx === 0 ? 'text-rose-400' : dIdx === 6 ? 'text-sky-400' : 'text-slate-300'} shrink-0">${labels[dIdx]}</span>
+                    <input type="text" data-day="${dIdx}" value="${(state.chores[dIdx] || '').replace(/"/g, '&quot;')}" class="chore-day-input flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+            `).join('');
 
-        alert('http 또는 https 이미지 주소를 입력하세요.');
+            openModal('chore-modal');
+        }
 
-        return;
-    }
+        function saveChores(event) {
+            event.preventDefault();
+            document.querySelectorAll('.chore-day-input').forEach(input => {
+                const day = input.getAttribute('data-day');
+                state.chores[day] = input.value.trim();
+            });
+            localStorage.setItem(STORAGE_KEYS.CHORES, JSON.stringify(state.chores));
+            renderTodayChore();
+            closeModal('chore-modal');
+            showToast('요일별 안내 문구가 저장되었습니다.');
+        }
 
-    s.urls = urls;
+        // D-Day 계산 및 렌더링
+        function calculateDdayInfo(dateStr, repeat) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
 
-    s.interval = Math.max(
-        5,
-        Math.min(
-            3600,
-            Number($('interval').value) || 20
-        )
-    );
+            const parts = dateStr.split('-');
+            let target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            target.setHours(0, 0, 0, 0);
 
-    s.idle = Math.max(
-        0,
-        Math.min(
-            86400,
-            Number($('idle').value) || 0
-        )
-    );
-
-    s.fit = $('fit').value;
-
-    s.chores = days.map(
-        (_, i) => $('ch' + i).value
-    );
-
-    save();
-    render();
-
-    $('config').close();
-
-    lastTouch = Date.now();
-};
-
-$('clearPhotos').onclick = () => {
-
-    s.photos = [];
-
-    save();
-
-    $('photoCount').textContent = '0장 저장됨';
-};
-
-/* =====================================
-   11. 태블릿 사진 불러오기 및 압축
-===================================== */
-
-async function compress(file) {
-
-    const url = URL.createObjectURL(file);
-
-    try {
-
-        const image = new Image();
-
-        image.src = url;
-
-        await image.decode();
-
-        // 최대 1280px 크기로 압축
-
-        const scale = Math.min(
-            1,
-            1280 / Math.max(
-                image.width,
-                image.height
-            )
-        );
-
-        const canvas = document.createElement('canvas');
-
-        canvas.width = Math.max(
-            1,
-            Math.round(image.width * scale)
-        );
-
-        canvas.height = Math.max(
-            1,
-            Math.round(image.height * scale)
-        );
-
-        canvas.getContext('2d').drawImage(
-            image,
-            0,
-            0,
-            canvas.width,
-            canvas.height
-        );
-
-        return canvas.toDataURL('image/jpeg', .72);
-
-    } finally {
-
-        URL.revokeObjectURL(url);
-    }
-}
-
-$('files').onchange = async () => {
-
-    const files = Array.from($('files').files);
-
-    for (const file of files) {
-
-        try {
-
-            const data = await compress(file);
-
-            s.photos.push(data);
-
-            if (!save()) {
-
-                s.photos.pop();
-
-                alert(
-                    '사진 저장공간이 부족합니다. 기존 사진을 줄여 주세요.'
-                );
-
-                break;
+            if (repeat) {
+                target.setFullYear(today.getFullYear());
+                if (target < today) {
+                    target.setFullYear(today.getFullYear() + 1);
+                }
             }
 
-        } catch {
+            const diffMs = target - today;
+            const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
-            alert('읽을 수 없는 사진: ' + file.name);
+            if (diffDays === 0) {
+                return { badge: 'D-Day 🎉', diffDays: 0, isToday: true, targetDateStr: `${target.getFullYear()}.${String(target.getMonth() + 1).padStart(2, '0')}.${String(target.getDate()).padStart(2, '0')}` };
+            } else if (diffDays > 0) {
+                return { badge: `D-${diffDays}`, diffDays, isToday: false, targetDateStr: `${target.getFullYear()}.${String(target.getMonth() + 1).padStart(2, '0')}.${String(target.getDate()).padStart(2, '0')}` };
+            } else {
+                return { badge: `D+${Math.abs(diffDays)}`, diffDays, isToday: false, targetDateStr: dateStr.replace(/-/g, '.') };
+            }
         }
-    }
 
-    $('photoCount').textContent =
-        s.photos.length + '장 저장됨';
+        function renderDdays() {
+            const listEl = document.getElementById('dday-list');
+            if (state.ddays.length === 0) {
+                listEl.innerHTML = `<div class="text-center text-xs text-slate-500 py-6">등록된 가족 기념일이 없습니다. 우측 상단 버튼으로 추가해 보세요!</div>`;
+                return;
+            }
 
-    $('files').value = '';
-};
+            // 다가오는 일정 우선 정렬
+            const enriched = state.ddays.map(item => ({
+                ...item,
+                info: calculateDdayInfo(item.date, item.repeat)
+            })).sort((a, b) => {
+                const aVal = a.info.diffDays >= 0 ? a.info.diffDays : 99999 - a.info.diffDays;
+                const bVal = b.info.diffDays >= 0 ? b.info.diffDays : 99999 - b.info.diffDays;
+                return aVal - bVal;
+            });
 
-/* =====================================
-   12. 최초 실행
-===================================== */
+            listEl.innerHTML = enriched.map(item => {
+                const badgeStyle = item.info.isToday
+                    ? 'bg-rose-500 text-white animate-pulse'
+                    : item.info.diffDays > 0 && item.info.diffDays <= 7
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        : 'bg-slate-800 text-slate-200 border border-slate-700';
 
-// 처음에는 디지털 액자 모드로 시작
+                return `
+                    <div class="flex items-center justify-between bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2.5 group">
+                        <div class="min-w-0 pr-2">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs sm:text-sm font-semibold text-slate-100 truncate">${item.title}</span>
+                                ${item.repeat ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 shrink-0">매년</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">${item.info.targetDateStr}</div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-xs sm:text-sm font-bold font-mono px-2.5 py-1 rounded-lg ${badgeStyle}">${item.info.badge}</span>
+                            <button onclick="deleteDday('${item.id}')" class="p-1.5 rounded-lg text-slate-600 hover:text-rose-400 hover:bg-slate-800 transition" title="삭제">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
 
-showFrame();
+            lucide.createIcons();
+        }
 
-</script>
+        function openDdayModal() {
+            document.getElementById('dday-title-input').value = '';
+            document.getElementById('dday-date-input').value = '';
+            document.getElementById('dday-repeat-input').checked = false;
+            openModal('dday-modal');
+        }
 
+        function addDdayItem(event) {
+            event.preventDefault();
+            const title = document.getElementById('dday-title-input').value.trim();
+            const date = document.getElementById('dday-date-input').value;
+            const repeat = document.getElementById('dday-repeat-input').checked;
+            if (!title || !date) return;
+
+            state.ddays.push({
+                id: 'dd_' + Date.now(),
+                title,
+                date,
+                repeat
+            });
+            localStorage.setItem(STORAGE_KEYS.DDAYS, JSON.stringify(state.ddays));
+            renderDdays();
+            closeModal('dday-modal');
+            showToast('기념일이 등록되었습니다.');
+        }
+
+        function deleteDday(id) {
+            state.ddays = state.ddays.filter(d => d.id !== id);
+            localStorage.setItem(STORAGE_KEYS.DDAYS, JSON.stringify(state.ddays));
+            renderDdays();
+            showToast('기념일이 삭제되었습니다.');
+        }
+
+        // ---------------------------------------------------------------------
+        // 9. 가족 포스트잇 메모장 & 장보기 체크리스트
+        // ---------------------------------------------------------------------
+        function switchRightTab(tab) {
+            const isMemo = tab === 'memo';
+            document.getElementById('view-memo').classList.toggle('hidden', !isMemo);
+            document.getElementById('view-shop').classList.toggle('hidden', isMemo);
+
+            document.getElementById('memo-header-actions').classList.toggle('hidden', !isMemo);
+            document.getElementById('shop-header-actions').classList.toggle('hidden', isMemo);
+
+            const memoBtn = document.getElementById('tab-btn-memo');
+            const shopBtn = document.getElementById('tab-btn-shop');
+
+            if (isMemo) {
+                memoBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white transition';
+                shopBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 transition';
+            } else {
+                shopBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white transition';
+                memoBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 transition';
+            }
+        }
+
+        const MEMO_COLOR_STYLES = {
+            amber: 'bg-amber-950/60 border-amber-500/40 text-amber-100',
+            emerald: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-100',
+            sky: 'bg-sky-950/60 border-sky-500/40 text-sky-100',
+            rose: 'bg-rose-950/60 border-rose-500/40 text-rose-100',
+            purple: 'bg-purple-950/60 border-purple-500/40 text-purple-100'
+        };
+
+        function renderMemos() {
+            const grid = document.getElementById('memo-grid');
+            document.getElementById('memo-count-badge').textContent = state.memos.length;
+
+            if (state.memos.length === 0) {
+                grid.innerHTML = `<div class="col-span-2 text-center text-xs text-slate-500 py-8">남겨진 가족 메모가 없습니다. '새 메모'를 눌러 작성해 보세요!</div>`;
+                return;
+            }
+
+            grid.innerHTML = state.memos.map(memo => {
+                const style = MEMO_COLOR_STYLES[memo.color] || MEMO_COLOR_STYLES.amber;
+                return `
+                    <div onclick="openMemoModal('${memo.id}')" class="sticky-note cursor-pointer rounded-xl border p-3 flex flex-col justify-between min-h-[105px] ${style}">
+                        <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(memo.content)}</p>
+                        <div class="flex items-center justify-between mt-3 pt-2 border-t border-white/10 text-[11px] opacity-80">
+                            <span>${memo.author ? `✍️ ${escapeHtml(memo.author)}` : '가족 메모'}</span>
+                            <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+                                <span>${memo.updatedAt || ''}</span>
+                                <button onclick="deleteMemo('${memo.id}')" class="p-1 rounded hover:bg-black/30 text-rose-300 transition" title="메모 삭제">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function openMemoModal(editId = null) {
+            const titleEl = document.getElementById('memo-modal-title');
+            const idInput = document.getElementById('memo-edit-id');
+            const authorInput = document.getElementById('memo-author-input');
+            const contentInput = document.getElementById('memo-content-input');
+
+            if (editId) {
+                const target = state.memos.find(m => m.id === editId);
+                if (!target) return;
+                titleEl.textContent = '가족 포스트잇 수정';
+                idInput.value = target.id;
+                authorInput.value = target.author || '';
+                contentInput.value = target.content || '';
+                const radio = document.querySelector(`input[name="memoColor"][value="${target.color}"]`);
+                if (radio) radio.checked = true;
+            } else {
+                titleEl.textContent = '새 가족 포스트잇 작성';
+                idInput.value = '';
+                authorInput.value = '';
+                contentInput.value = '';
+                document.querySelector('input[name="memoColor"][value="amber"]').checked = true;
+            }
+
+            openModal('memo-modal');
+        }
+
+        function saveMemoItem(event) {
+            event.preventDefault();
+            const editId = document.getElementById('memo-edit-id').value;
+            const author = document.getElementById('memo-author-input').value.trim();
+            const content = document.getElementById('memo-content-input').value.trim();
+            const color = document.querySelector('input[name="memoColor"]:checked')?.value || 'amber';
+            if (!content) return;
+
+            const now = new Date();
+            const timeLabel = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            if (editId) {
+                const idx = state.memos.findIndex(m => m.id === editId);
+                if (idx !== -1) {
+                    state.memos[idx] = { ...state.memos[idx], author, content, color, updatedAt: timeLabel };
+                }
+            } else {
+                state.memos.unshift({
+                    id: 'memo_' + Date.now(),
+                    author,
+                    content,
+                    color,
+                    updatedAt: timeLabel
+                });
+            }
+
+            localStorage.setItem(STORAGE_KEYS.MEMOS, JSON.stringify(state.memos));
+            renderMemos();
+            closeModal('memo-modal');
+            showToast('포스트잇 메모가 저장되었습니다.');
+        }
+
+        function deleteMemo(id) {
+            state.memos = state.memos.filter(m => m.id !== id);
+            localStorage.setItem(STORAGE_KEYS.MEMOS, JSON.stringify(state.memos));
+            renderMemos();
+            showToast('메모가 삭제되었습니다.');
+        }
+
+        // 장보기 체크리스트
+        function renderShoppingList() {
+            const listEl = document.getElementById('shop-list');
+            const remaining = state.shopping.filter(i => !i.done).length;
+            document.getElementById('shop-count-badge').textContent = remaining;
+
+            if (state.shopping.length === 0) {
+                listEl.innerHTML = `<div class="text-center text-xs text-slate-500 py-8">장보기 목록이 비어있습니다.</div>`;
+                return;
+            }
+
+            // 미완료 항목 상단, 완료 항목 하단 정렬
+            const sorted = [...state.shopping].sort((a, b) => Number(a.done) - Number(b.done));
+
+            listEl.innerHTML = sorted.map(item => `
+                <div onclick="toggleShoppingItem('${item.id}')" class="cursor-pointer flex items-center justify-between bg-slate-950/70 hover:bg-slate-950 border border-slate-800/80 rounded-xl px-3 py-2.5 transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${item.done ? 'bg-indigo-600 border-indigo-500 text-white' : 'border-slate-600 bg-slate-900'}">
+                            ${item.done ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                        </div>
+                        <span class="text-xs sm:text-sm truncate ${item.done ? 'line-through text-slate-500' : 'text-slate-100 font-medium'}">${escapeHtml(item.text)}</span>
+                    </div>
+                    <button onclick="event.stopPropagation(); deleteShoppingItem('${item.id}')" class="p-1 rounded-lg text-slate-600 hover:text-rose-400 transition shrink-0">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function addShoppingItem(event) {
+            event.preventDefault();
+            const input = document.getElementById('shop-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            state.shopping.unshift({
+                id: 'shop_' + Date.now(),
+                text,
+                done: false
+            });
+            localStorage.setItem(STORAGE_KEYS.SHOPPING, JSON.stringify(state.shopping));
+            input.value = '';
+            renderShoppingList();
+        }
+
+        function toggleShoppingItem(id) {
+            const item = state.shopping.find(i => i.id === id);
+            if (item) {
+                item.done = !item.done;
+                localStorage.setItem(STORAGE_KEYS.SHOPPING, JSON.stringify(state.shopping));
+                renderShoppingList();
+            }
+        }
+
+        function deleteShoppingItem(id) {
+            state.shopping = state.shopping.filter(i => i.id !== id);
+            localStorage.setItem(STORAGE_KEYS.SHOPPING, JSON.stringify(state.shopping));
+            renderShoppingList();
+        }
+
+        function clearCompletedShopping() {
+            const before = state.shopping.length;
+            state.shopping = state.shopping.filter(i => !i.done);
+            if (state.shopping.length === before) {
+                showToast('삭제할 완료 항목이 없습니다.');
+                return;
+            }
+            localStorage.setItem(STORAGE_KEYS.SHOPPING, JSON.stringify(state.shopping));
+            renderShoppingList();
+            showToast('구매 완료된 항목을 정리했습니다.');
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // ---------------------------------------------------------------------
+        // 10. 앱 초기화 실행
+        // ---------------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+
+            // Android WebView / Fully Kiosk 터치 지연 및 클릭 누락 방지 보완
+            let lastTouchTime = 0;
+            document.addEventListener('touchend', (e) => {
+                const targetBtn = e.target.closest('button');
+                if (!targetBtn) return;
+                // 기본 click 이벤트가 정상 발생할 수 있도록 짧은 시간 내 중복 실행만 방지
+                const now = Date.now();
+                if (now - lastTouchTime < 300) return;
+                lastTouchTime = now;
+
+                // submit 버튼이 아닌 일반 버튼은 터치 즉시 클릭 트리거 보장
+                if (targetBtn.type !== 'submit') {
+                    e.preventDefault();
+                    targetBtn.click();
+                }
+            }, { passive: false });
+
+            // 시계 즉시 실행 및 1초 간격 갱신
+            updateClock();
+            setInterval(updateClock, 1000);
+
+            // 디지털 액자 슬라이드쇼 초기화
+            initSlideshow();
+
+            // 날씨 및 미세먼지 초기 조회 및 30분 주기 자동 갱신
+            fetchWeatherAndAirQuality();
+            setInterval(fetchWeatherAndAirQuality, 30 * 60 * 1000);
+
+            // 오늘의 분리수거/집안일, D-Day, 포스트잇, 장보기 초기 렌더링
+            renderTodayChore();
+            renderDdays();
+            renderMemos();
+            renderShoppingList();
+        });
+    </script>
 </body>
 </html>
